@@ -409,6 +409,10 @@ body.is-entry-loading {
   .header-phone-link { padding: 8px; }
 }
 
+.button {
+  word-spacing: 0.08em;
+}
+
 .footer-contacts-strip {
   display: flex;
   flex-wrap: wrap;
@@ -416,13 +420,19 @@ body.is-entry-loading {
   justify-content: space-between;
   gap: 12px 24px;
   padding: 14px 0 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(20, 33, 38, 0.12);
   font-size: 0.9rem;
 }
+body.ui-theme-dark .footer-contacts-strip {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
 .footer-contacts-strip a {
-  color: #74ebdf;
+  color: #087b70;
   font-weight: 700;
   text-decoration: none;
+}
+body.ui-theme-dark .footer-contacts-strip a {
+  color: #74ebdf;
 }
 .footer-contacts-strip a:hover { text-decoration: underline; }
 .footer-contact-group {
@@ -432,45 +442,55 @@ body.is-entry-loading {
   gap: 10px 18px;
 }
 .footer-contact-address {
+  color: var(--muted, #4a5d63);
+  font-weight: 500;
+}
+body.ui-theme-dark .footer-contact-address {
   color: rgba(255, 255, 255, 0.84);
 }
 
 /* Floating WhatsApp / Viber / Call Dock */
 .floating-messengers {
   position: fixed;
-  left: 18px;
-  bottom: 22px;
+  right: 20px;
+  left: auto;
+  bottom: 142px;
   z-index: 120;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition: opacity 180ms ease;
+}
+body.is-chat-open .floating-messengers,
+body.is-menu-open .floating-messengers {
+  opacity: 0;
+  pointer-events: none;
 }
 .floating-msg-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: 999px;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
   color: #ffffff;
-  font-size: 0.86rem;
-  font-weight: 700;
   text-decoration: none;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.26);
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
 .floating-msg-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.36);
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.34);
 }
-.floating-msg-btn svg { width: 19px; height: 19px; flex: 0 0 auto; }
+.floating-msg-btn svg { width: 20px; height: 20px; flex: 0 0 auto; }
 .floating-msg-wa { background: #1fa855; }
 .floating-msg-viber { background: #7360f2; }
-.floating-msg-phone { background: #0c7b70; justify-content: center; width: 42px; height: 42px; padding: 0; display: none; }
+.floating-msg-phone { background: #0c7b70; display: none; }
 @media (max-width: 768px) {
-  .floating-messengers { left: 12px; bottom: 82px; flex-direction: row; }
-  .floating-msg-btn span { display: none; }
-  .floating-msg-btn { width: 44px; height: 44px; padding: 0; justify-content: center; }
-  .floating-msg-phone { display: inline-flex; }
+  .floating-messengers { right: 12px; left: auto; bottom: 84px; gap: 8px; }
+  .floating-msg-btn { width: 40px; height: 40px; }
+  .floating-msg-btn svg { width: 18px; height: 18px; }
 }
 
 .button-whatsapp {
@@ -501,7 +521,7 @@ body.ui-theme-dark .major-clients-section { border-bottom-color: rgba(255, 255, 
 }
 .major-clients-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 24px;
 }
@@ -524,8 +544,19 @@ body.ui-theme-dark .major-clients-section { border-bottom-color: rgba(255, 255, 
 .major-client-pill span { font-size: 0.78rem; opacity: 0.72; }
 .major-stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
+}
+@media (max-width: 900px) {
+  .major-clients-grid,
+  .major-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 420px) {
+  .major-clients-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .major-stat-card {
   padding: 18px 20px;

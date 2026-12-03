@@ -6,7 +6,7 @@
       mail: '<path d="M4.8 7.5h22.4c1 0 1.8.8 1.8 1.8v13.4c0 1-.8 1.8-1.8 1.8H4.8c-1 0-1.8-.8-1.8-1.8V9.3c0-1 .8-1.8 1.8-1.8Zm1.24 2.5 9.96 7.1L25.96 10H6.04Zm20.46 2.1-9.8 6.98a1.2 1.2 0 0 1-1.4 0L5.5 12.1V22h21V12.1Z" fill="currentColor"/>',
       eye: '<path d="M16 6.8c6.8 0 11.7 6.3 12.4 7.25.45.59.45 1.4 0 1.98-.7.96-5.6 7.17-12.4 7.17S4.3 16.99 3.6 16.03a1.64 1.64 0 0 1 0-1.98C4.3 13.1 9.2 6.8 16 6.8Zm0 3.1a5.1 5.1 0 1 0 0 10.2 5.1 5.1 0 0 0 0-10.2Zm0 2.35a2.75 2.75 0 1 1 0 5.5 2.75 2.75 0 0 1 0-5.5Z" fill="currentColor"/>'
     };
-    return '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">' + (icons[type] || icons.mail) + '</svg>';
+    return '<svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true" focusable="false">' + (icons[type] || icons.mail) + '</svg>';
   }
 
   function socialType(item) {
