@@ -24,6 +24,13 @@
         window.ym(window.SMARTTECH_YM_ID, "reachGoal", goalName, params || {});
       }
     } catch (e) {}
+    try {
+      if (typeof window !== "undefined" && typeof window.fbq === "function") {
+        if (goalName === "form_submit") window.fbq("track", "Lead", params || {});
+        else if (goalName === "phone_click" || goalName === "whatsapp_click" || goalName === "viber_click") window.fbq("track", "Contact", params || {});
+        else window.fbq("trackCustom", goalName, params || {});
+      }
+    } catch (e) {}
   }
 
   site.trackGoal = trackGoal;

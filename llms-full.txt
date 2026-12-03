@@ -1,0 +1,78 @@
+# Smart Tech LLC — Full Reference Context for AI Assistants
+
+Website: https://smarttechllc.am/
+Short Index: https://smarttechllc.am/llms.txt
+Sitemap: https://smarttechllc.am/sitemap.xml
+Languages: Armenian (default), Russian (?lang=ru), English (?lang=en)
+
+---
+
+## 1. Company Overview
+Smart Tech LLC (Armenian: Սմարթ Տեք ՍՊԸ, Russian: ООО «Смарт Тек») is a full-cycle licensed engineering, electrical and low-current systems integrator headquartered in Yerevan, Armenia (10 Vazgen Sargsyan St, Kentron, 0010). Operating since 2012, Smart Tech employs 88 engineers, project managers, programmers and installation technicians and has delivered 100+ projects for developers, banks, hotels, data centers, logistics hubs, offices and residential complexes across Yerevan and all regions of Armenia.
+
+## 2. Contact Information
+- Office Phone: +374 77 424 643 (clickable tel:+37477424643)
+- Powder Coating / Secondary Phone: +374 96 424 643
+- WhatsApp: https://wa.me/37477424643
+- Viber: viber://chat?number=%2B37477424643
+- General Email: info@smarttechllc.am
+- Project / Tender Requests: support@smarttechllc.am
+- Office Address: 10 Vazgen Sargsyan St, Yerevan 0010, Armenia
+- Business Hours: Monday–Friday 09:00–18:00, Saturday 10:00–15:00
+- Response Promise: Engineers respond to website requests within 1 hour during business hours.
+
+## 3. Turnkey Delivery Workflow
+1. Technical consultation and on-site engineering survey/measurement
+2. Licensed design, system architecture and BOQ cost calculation (or working directly from client blueprints)
+3. Official equipment supply from leading global manufacturers
+4. Clean cabling, panel assembly and installation aligned with construction schedules
+5. Commissioning, programming, testing and as-built documentation handover
+6. Staff training, formal equipment & workmanship warranty, and 24/7 SLA maintenance
+
+## 4. Services & Equipment Ecosystem
+- Video Surveillance (CCTV): IP cameras, ColorVu/AcuSense analytics, PTZ, NVR/DVR, HDD archive sizing, PoE switching, UPS, remote mobile viewing (Hikvision, Dahua, Axis, Bosch, Hanwha Vision, Uniview)
+- Fire Alarm & Life Safety: addressable panels, smoke/heat detectors, manual call points, sirens, voice evacuation notification, emergency scenarios (Bosch, Schrack Seconet, Honeywell, Ajax)
+- Access Control & Intercom: RFID/card readers, biometric terminals, magnetic/electric locks, turnstiles, IP video intercoms, mobile unlock (ZKTeco, Suprema, Hikvision MinMoe, Akuvox, 2N)
+- IT Networks & Structured Cabling: UTP/Fiber cabling, server racks, patch panels, managed switches, firewalls, enterprise Wi-Fi (Cisco, Ubiquiti UniFi, MikroTik, Aruba, Grandstream, TP-Link Omada)
+- Electrical Installation: power distribution lines, distribution boards, circuit breakers, lighting, sockets, grounding, UPS integration (Schneider Electric, ABB, Legrand, Eaton, Siemens, Hager)
+- Building Automation & BMS: KNX, HVAC/lighting/access integration, control cabinets, dashboards, scenario programming (Siemens, Schneider EcoStruxure, Honeywell, KNX, HDL, Zennio, Crestron)
+- Audio Systems: public address (PA), voice evacuation, background music, conference audio (Bosch Audio, TOA, JBL, Yamaha)
+- Powder Coating: metal surface preparation and protective RAL/NCS powder coating
+
+## 5. Online Tools & Commercial Packages
+- **CCTV Cost Calculator** (https://smarttechllc.am/calculator): Estimates turnkey equipment and installation range in AMD based on object type, area (m²), camera count (2–64), archive retention (7/14/30/60 days), camera class (Standard 2–4MP vs Pro 4–8MP), and remote access.
+- **Preventive Maintenance SLA Packages** (https://smarttechllc.am/maintenance):
+  - Basic: from 45,000 AMD/month — up to 16 cameras or 1 fire panel, quarterly scheduled visit, 24h response, remote support.
+  - Business: from 95,000 AMD/month — CCTV + Fire Alarm + Access Control, monthly scheduled preventive visit, 4h priority response, monthly health report.
+  - Enterprise 24/7: from 180,000 AMD/month — all engineering/security/BMS systems, 2+ monthly visits, 24/7 automated monitoring (SMS/Telegram), 2h critical SLA response, replacement reserve.
+- **For Developers, Banks & Hotels** (https://smarttechllc.am/developers): Dedicated corporate & tender page with staged execution workflow, state licenses, corporate requisites, reference list and printable PDF presentation.
+
+## 6. Documented Projects Portfolio (19 Sites)
+### Completed Projects
+- ULS Data Center (https://smarttechllc.am/project/uls-data-center)
+- ACBA Bank, Sebastia 80 (https://smarttechllc.am/project/acba-sebastia)
+- Evocabank (https://smarttechllc.am/project/evocabank)
+- Mövenpick Hotel (https://smarttechllc.am/project/movenpick-hotel)
+- Wildberries (https://smarttechllc.am/project/wildberries)
+- Amiryan Business Center (https://smarttechllc.am/project/amiryan)
+- Eria Hotel (https://smarttechllc.am/project/eria)
+- Moselle Armenia Wellness & Medical SPA (https://smarttechllc.am/project/moselle-armenia)
+- E1 Residence (https://smarttechllc.am/project/e1-residence)
+
+### Active / In-Progress Projects (Do NOT list as completed)
+- Wyndham Grand Tsaghkadzor (https://smarttechllc.am/project/wyndham)
+- Dalan Technopark (https://smarttechllc.am/project/dalan)
+- Pallada Tsaghkadzor (https://smarttechllc.am/project/pallada-tsaghkadzor)
+- Abovyan 5/5 Hotel (https://smarttechllc.am/project/abovyan)
+- Only One Residential Complex (https://smarttechllc.am/project/only-one)
+- Bidek Davtashen Residential Complex (https://smarttechllc.am/project/bidek)
+- Atlantis Yerevan (https://smarttechllc.am/project/atlantis-yerevan)
+- Sunday Towers (https://smarttechllc.am/project/sunday-towers)
+- Reset Wellness Club (https://smarttechllc.am/project/reset-wellness-club)
+- Arm Construct, Komitas 60 (https://smarttechllc.am/project/arm-construct-komitas-60)
+
+## 7. Frequently Asked Questions
+- **Does Smart Tech perform on-site surveys?** Yes, an engineer visits the site and provides a technical proposal and fixed estimate.
+- **How long does installation take?** Small projects typically take 2–5 days; hotels, banks and residential complexes follow the construction schedule.
+- **Does Smart Tech provide ongoing maintenance?** Yes, monthly SLA contracts (Basic, Business, Enterprise 24/7) are available.
+- **Where does Smart Tech operate?** Headquartered in Yerevan (10 Vazgen Sargsyan St), serving all districts of Yerevan and all regions of Armenia.

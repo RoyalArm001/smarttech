@@ -1,24 +1,37 @@
 # Smart Tech LLC robots.txt
 # https://smarttechllc.am/
+# AI Discovery: https://smarttechllc.am/llms.txt | https://smarttechllc.am/llms-full.txt
 
 User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /api/
-Allow: /api/content$
-Allow: /api/album$
 
 User-agent: Yandex
 Allow: /
 Disallow: /admin
 Disallow: /api/
-Allow: /api/content$
-Allow: /api/album$
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: facebookexternalhit
+Allow: /
 
 # Preferred mirror for Yandex Webmaster
 Host: smarttechllc.am
-
-# Detail-page id parameters identify distinct content; do not strip them.
 
 Sitemap: https://smarttechllc.am/sitemap.xml
 Sitemap: https://smarttechllc.am/sitemap-projects.xml

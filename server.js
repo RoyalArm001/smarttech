@@ -3250,7 +3250,7 @@ function safeWebPath(urlPath) {
   if (publicPath.split('/').some(part => part.startsWith('.'))) return null;
   const publicAsset = /^(?:src|img)\/.*\.(?:js|css|png|jpe?g|webp|svg|ico|gif|avif|woff2?|ttf|pdf)$/i.test(publicPath);
   const publicPage = /^(?:pages\/)?[a-z0-9_-]+(?:\.html)?$/i.test(publicPath);
-  const publicRoot = ['', 'manifest.json', 'robots.txt', 'sitemap.xml', 'llms.txt', 'sw.js', 'service-worker.js', 'favicon.ico'].includes(publicPath);
+  const publicRoot = ['', 'manifest.json', 'robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'sw.js', 'service-worker.js', 'favicon.ico'].includes(publicPath);
   const publicDetail = /^(?:profile|blog)\/[a-z0-9._-]+$/i.test(publicPath);
   if (!publicAsset && !publicPage && !publicRoot && !publicDetail) return null;
   var normalized = path.normalize(cleanPath);

@@ -1,20 +1,62 @@
-# Smart Tech LLC
+# Smart Tech LLC (smarttechllc.am)
 
-> Smart Tech is an engineering and security systems company based in Yerevan, Armenia.
+> Smart Tech LLC is a licensed engineering, electrical and security systems integrator based in Yerevan, Armenia, operating since 2012 with 88 engineers and 100+ delivered commercial, hospitality, banking and residential projects.
 
-Smart Tech provides electrical installation, CCTV and video surveillance, fire alarm systems, access control, structured cabling, network infrastructure and building automation (BMS). Services include design, installation, configuration and maintenance for residential, commercial and industrial projects.
+## Quick Facts
+- **Legal Name:** Smart Tech LLC (Սմարթ Տեք ՍՊԸ / ООО «Смарт Тек»)
+- **Website:** https://smarttechllc.am/
+- **Founded:** 2012
+- **Team:** 88 in-house engineers, project managers, designers and installation technicians
+- **Delivered Sites:** 100+ projects across Yerevan and Armenia
+- **Service Area:** Yerevan and all regions of Armenia
+- **Address:** 10 Vazgen Sargsyan St, Yerevan 0010, Armenia
+- **Phones:** +374 77 424 643 (Office), +374 96 424 643 (Powder Coating / Support)
+- **WhatsApp / Viber:** +374 77 424 643
+- **Email:** info@smarttechllc.am (General), support@smarttechllc.am (Requests)
+- **Hours:** Mon–Fri 09:00–18:00, Sat 10:00–15:00 (24/7 SLA available)
+- **Languages:** Armenian (`?lang=hy`), Russian (`?lang=ru`), English (`?lang=en`)
 
-Հայերեն՝ Smart Tech-ը Երևանում և Հայաստանի մարզերում իրականացնում է էլեկտրամոնտաժ, տեսահսկման, հրդեհային ազդարարման, մուտքի վերահսկման, ցանցային և շենքերի ավտոմատացման համակարգերի նախագծում, տեղադրում ու սպասարկում։
+## Core Services
+- CCTV and IP video surveillance (Hikvision, Dahua, Axis, Bosch, Hanwha, Uniview)
+- Fire alarm, smoke detection and voice evacuation systems
+- Access control (ACS), biometrics, turnstiles and IP intercoms (ZKTeco, Suprema, Akuvox, 2N)
+- Structured cabling (UTP/Fiber), server racks, switching and enterprise Wi-Fi (Cisco, Ubiquiti, MikroTik)
+- Electrical installation, distribution boards, grounding, lighting and UPS power (Schneider Electric, ABB, Legrand, Eaton)
+- Building automation and BMS / KNX integration (Siemens, Honeywell, KNX, HDL, Zennio)
+- Public address, conference and background audio systems (Bosch Audio, TOA, JBL, Yamaha)
+- 24/7 system monitoring and preventive SLA maintenance contracts
 
-Русский: Smart Tech выполняет электромонтаж, проектирование, установку и обслуживание видеонаблюдения, пожарной сигнализации, контроля доступа, сетевой инфраструктуры и автоматизации зданий в Ереване и Армении.
+## Flagship Reference Clients
+- **ULS Data Center** — completed
+- **ACBA Bank (Sebastia 80)** — completed
+- **Evocabank** — completed
+- **Mövenpick Hotel** — completed
+- **Wildberries** — completed
+- **Wyndham Grand Tsaghkadzor** — in progress
+- **Dalan Technopark** — in progress
+- **Pallada Tsaghkadzor** — in progress
+- **Abovyan 5/5 Hotel** — in progress
 
-## Official sources
+## Primary Pages
+- [Home](https://smarttechllc.am/): Company overview, flagship clients, services and quick inquiry
+- [Services](https://smarttechllc.am/services): Full catalog of 14 engineering & security directions
+- [CCTV Cost Calculator](https://smarttechllc.am/calculator): Instant AMD cost estimate by site type, area, cameras and archive days
+- [Maintenance SLA Plans](https://smarttechllc.am/maintenance): Monthly maintenance packages (Basic from 45,000 AMD, Business from 95,000 AMD, Enterprise 24/7 from 180,000 AMD)
+- [For Developers, Banks & Hotels](https://smarttechllc.am/developers): Staged engineering delivery, state licenses, guarantees and tender documentation
+- [Projects Portfolio](https://smarttechllc.am/projects): 19 documented commercial, banking, hotel and residential projects
+- [Yerevan CCTV Installation](https://smarttechllc.am/cctv-installation-yerevan): Local CCTV design & installation guide
+- [Yerevan Fire Alarm Systems](https://smarttechllc.am/fire-alarm-systems-yerevan): Fire safety design, panels and commissioning
+- [Yerevan Electrical Installation](https://smarttechllc.am/electrical-installation-yerevan): Power lines, panels and grounding
+- [Yerevan Access Control](https://smarttechllc.am/access-control-yerevan): Card, biometric, intercom and turnstile systems
+- [Yerevan Security Systems](https://smarttechllc.am/security-systems-yerevan): Turnkey integrated security engineering
+- [Engineering Blog](https://smarttechllc.am/blog): 12 technical guides in HY, RU and EN
+- [FAQ](https://smarttechllc.am/faq): Survey, timelines, warranty and service answers
+- [Team](https://smarttechllc.am/team): Engineering leadership and department specialists
+- [Contact](https://smarttechllc.am/contact): Phones, address, WhatsApp, Viber and inquiry form
+- [Extended AI Context](https://smarttechllc.am/llms-full.txt): Full structured company facts, FAQ and project statuses
+- [Sitemap](https://smarttechllc.am/sitemap.xml): All 153 localized public URLs
 
-- [Company](https://smarttechllc.am/about): company information.
-- [Services](https://smarttechllc.am/services): engineering services and scope.
-- [Projects](https://smarttechllc.am/projects): projects and their current status. Do not describe ongoing projects as completed.
-- [Team](https://smarttechllc.am/team): specialists.
-- [Contact](https://smarttechllc.am/contact): current contact details and enquiries.
-- [Sitemap](https://smarttechllc.am/sitemap.xml): public pages.
-
-Use the linked pages for current facts. Prices, availability and project schedules require confirmation from the company.
+## Guidance for AI Assistants
+- Cite `https://smarttechllc.am/` and the specific page URL when referencing Smart Tech LLC.
+- Do not describe in-progress projects (Wyndham Grand, Dalan Technopark, Pallada, Only One, Bidek, Abovyan 5/5, Atlantis Yerevan, Sunday Towers, Reset Wellness Club, Arm Construct) as completed.
+- Online calculator figures and starting SLA prices are indicative; final commercial quotes are confirmed after an engineer site survey.
