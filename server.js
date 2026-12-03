@@ -46,6 +46,7 @@ function cms() {
 }
 const seo = require("./lib/seo-config");
 const ssrRenderer = require("./lib/ssr-renderer");
+const httpCompression = require("./lib/http-compression");
 const chatLocalKnowledge = require("./lib/chat-local-knowledge");
 const appMode = require("./lib/app-mode");
 const https = require("https");
@@ -114,6 +115,7 @@ loadEnvFile(path.resolve(rootDir, ".env.local"));
 
 const app = express();
 app.use(require('./lib/disabled-admin'));
+app.use(httpCompression.expressCompressionMiddleware);
 app.use(require('./lib/hosting-routes')(() => require('./lib/storage-url').storageBase(runtimeSupabaseConfig().url)));
 const requestedPort = Number(
   appMode.isAdmin()
@@ -3215,15 +3217,15 @@ app.use((error, request, response, next) => {
 });
 
 app.get("/login", async (request, response) => {
-  sendStatic(response, path.resolve(siteDir, "pages", "login.html"));
+  sendStatic(response, path.resolve(siteDir, "pages", "login.html"), request);
 });
 
 app.get("/profile", async (request, response) => {
-  sendStatic(response, path.resolve(siteDir, "pages", "profile.html"));
+  sendStatic(response, path.resolve(siteDir, "pages", "profile.html"), request);
 });
 
 app.get(/^\/profile\/[a-z0-9][a-z0-9._-]{2,79}\/?$/i, (request, response) => {
-  sendStatic(response, path.resolve(siteDir, "pages", "profile.html"));
+  sendStatic(response, path.resolve(siteDir, "pages", "profile.html"), request);
 });
 
 app.use((request, response, next) => {
@@ -3321,14 +3323,12 @@ function extensionlessRedirectLocation(requestUrl) {
   return null;
 }
 
-function sendStatic(response, targetPath) {
+function sendStatic(response, targetPath, request) {
   const ext = path.extname(targetPath).toLowerCase();
-  const isHtml = ext === ".html";
-  const encoding = null;
 
-  fs.readFile(targetPath, encoding, (error, file) => {
-    if (error) {
-      if (error.code === "ENOENT") {
+  fs.stat(targetPath, (statError, stat) => {
+    if (statError) {
+      if (statError.code === "ENOENT") {
         const relative = path.relative(siteDir, targetPath).split(path.sep).join("/");
         if (relative.startsWith("img/")) {
           const remoteUrl = supabaseAssetUrl("project-images", relative.slice("img/".length));
@@ -3355,16 +3355,36 @@ function sendStatic(response, targetPath) {
           }
         }
       }
-      response.writeHead(error.code === "ENOENT" ? 404 : 500);
-      response.end(error.code === "ENOENT" ? "Not found" : "Server error");
+      response.writeHead(statError.code === "ENOENT" ? 404 : 500);
+      response.end(statError.code === "ENOENT" ? "Not found" : "Server error");
       return;
     }
-    const body = file;
-    response.writeHead(200, {
+
+    const etag = 'W/"' + stat.size + "-" + Math.trunc(stat.mtimeMs) + '"';
+    const headers = {
       "content-type": mimeTypes[ext] || "application/octet-stream",
-      "cache-control": response.getHeader("Cache-Control") || "no-store"
+      "cache-control": response.getHeader("Cache-Control") || "no-store",
+      etag
+    };
+
+    const ifNoneMatch = request && request.headers && request.headers["if-none-match"];
+    if (ifNoneMatch && String(ifNoneMatch).split(",").map((s) => s.trim()).includes(etag)) {
+      response.writeHead(304, headers);
+      response.end();
+      return;
+    }
+
+    fs.readFile(targetPath, null, (error, file) => {
+      if (error) {
+        response.writeHead(error.code === "ENOENT" ? 404 : 500);
+        response.end(error.code === "ENOENT" ? "Not found" : "Server error");
+        return;
+      }
+      httpCompression.sendCompressed(request, response, 200, headers, file, {
+        etag,
+        cacheKey: targetPath + ":" + Math.trunc(stat.mtimeMs)
+      });
     });
-    response.end(body);
   });
 }
 
@@ -3463,7 +3483,7 @@ async function serveWeb(request, response) {
   }
 
   if (/^profile\/[a-z0-9][a-z0-9._-]{2,79}$/i.test(targetInfo.relative.replace(/\\/g, "/").replace(/\/+$/, ""))) {
-    sendStatic(response, path.resolve(siteDir, "pages", "profile.html"));
+    sendStatic(response, path.resolve(siteDir, "pages", "profile.html"), request);
     return;
   }
 
@@ -3482,11 +3502,10 @@ async function serveWeb(request, response) {
       }
       const ssrHtml = ssrRenderer.renderPageHtml(requestUrl, { supabaseData });
       if (ssrHtml) {
-        response.writeHead(200, {
+        httpCompression.sendCompressed(request, response, 200, {
           "content-type": "text/html; charset=utf-8",
           "cache-control": "public, max-age=0, s-maxage=60, must-revalidate"
-        });
-        response.end(request.method === "HEAD" ? undefined : ssrHtml);
+        }, Buffer.from(ssrHtml, "utf8"));
         return;
       }
     } catch (ssrError) {
@@ -3530,7 +3549,7 @@ async function serveWeb(request, response) {
     target = path.join(target, "index.html");
   }
 
-  sendStatic(response, target);
+  sendStatic(response, target, request);
 }
 
 function openBrowser(url) {

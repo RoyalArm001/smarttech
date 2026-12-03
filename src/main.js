@@ -5195,14 +5195,14 @@
   window.addEventListener("popstate", render);
 
   applyCurrentTheme();
-  document.getElementById("site-header").innerHTML = site.sections.header();
-  setupNavigation();
-  setupThemeToggle();
-  setupLanguageSwitcher();
 
   if (CMS_PANEL_API_PAUSED) {
     bootSite();
   } else {
+    document.getElementById("site-header").innerHTML = site.sections.header();
+    setupNavigation();
+    setupThemeToggle();
+    setupLanguageSwitcher();
     loadCmsContent().finally(bootSite);
   }
 

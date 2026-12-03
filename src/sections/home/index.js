@@ -333,7 +333,7 @@
         '<article class="home-service-card reveal" data-service-id="' + e(service.id) + '" data-category="' + e(catKey) + '">' +
           '<a class="home-service-card-inner" href="' + e(site.utils.pageUrl("service", service.id)) + '">' +
             '<div class="home-service-media-wrap">' +
-              '<img src="' + e(service.image) + '" alt="' + e(text.title) + '" loading="' + (index < 3 ? "eager" : "lazy") + '" width="600" height="380" decoding="async">' +
+              '<img src="' + e(service.image) + '" alt="' + e(text.title) + '" loading="lazy" fetchpriority="low" width="600" height="380" decoding="async">' +
               '<div class="home-service-media-overlay"></div>' +
               (catLabel ? '<span class="home-service-cat-badge">' + e(catLabel) + '</span>' : '') +
             '</div>' +
@@ -421,14 +421,19 @@
       ? site.content.technologyPartners
       : homeTechPartners;
 
-    function homePartnerLogoMarkup(partner) {
+    function homePartnerLogoMarkup(partner, isClone) {
       return "" +
-        '<a class="home-partner-logo" href="' + e(site.utils.pageUrl("partners")) + '" aria-label="' + e(partner.name) + '">' +
-          '<img src="' + e(partner.logo) + '" alt="' + e(partner.name) + '" loading="lazy" decoding="async">' +
+        '<a class="home-partner-logo" href="' + e(site.utils.pageUrl("partners")) + '"' + (isClone ? ' tabindex="-1" aria-hidden="true"' : ' aria-label="' + e(partner.name) + '"') + '>' +
+          '<img src="' + e(partner.logo) + '" alt="' + (isClone ? "" : e(partner.name)) + '" width="158" height="64" loading="lazy" decoding="async">' +
         "</a>";
     }
 
-    var homeTechLogos = marqueePartners.map(homePartnerLogoMarkup).join("");
+    var homeTechLogos = marqueePartners.map(function (partner) {
+      return homePartnerLogoMarkup(partner, false);
+    }).join("");
+    var homeTechLogosLoop = marqueePartners.map(function (partner) {
+      return homePartnerLogoMarkup(partner, true);
+    }).join("");
 
     var homeClientsSection = homeTechLogos ? "" +
       '<section class="section home-partners-strip" id="partners">' +
@@ -442,9 +447,10 @@
             '<a class="button" href="' + e(site.utils.pageUrl("partners")) + '">' + e(site.i18n.get("home.servedClientsButton", "Տեսնել բոլորը")) + "</a>" +
           "</div>" +
         "</div>" +
-        '<div class="home-partner-marquee" data-home-partner-marquee tabindex="0">' +
+        '<div class="home-partner-marquee" data-home-partner-marquee>' +
           '<div class="home-partner-marquee-track">' +
             '<div class="home-partner-marquee-group">' + homeTechLogos + "</div>" +
+            '<div class="home-partner-marquee-group" aria-hidden="true">' + homeTechLogosLoop + "</div>" +
           "</div>" +
         "</div>" +
       "</section>" : "";
