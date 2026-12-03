@@ -1478,6 +1478,27 @@ async function sendRequestNotificationEmail(entry) {
   return false;
 }
 
+async function sendSalesTelegramNotification(text) {
+  const token = envValue(["TELEGRAM_BOT_TOKEN", "SMARTTECH_TELEGRAM_BOT_TOKEN"], "");
+  const chatId = envValue(["TELEGRAM_CHAT_ID", "SMARTTECH_TELEGRAM_CHAT_ID"], "");
+  if (!token || !chatId) return false;
+  try {
+    const response = await fetch("https://api.telegram.org/bot" + encodeURIComponent(token) + "/sendMessage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: String(text || "").slice(0, 3800),
+        disable_web_page_preview: true
+      }),
+      signal: AbortSignal.timeout(5000)
+    });
+    return response.ok;
+  } catch (error) {
+    console.warn("Sales Telegram notification failed:", error && error.message ? error.message : "network_error");
+    return false;
+  }
+}
 
 async function submitPublicRequest(body, request) {
   const entry = normalizeRequestPayload(body, request);
@@ -1494,19 +1515,26 @@ async function submitPublicRequest(body, request) {
     );
   }
 
-  if (!emailSent) {
+  const telegramSent = await sendSalesTelegramNotification(
+    "Smart Tech — New Request\n" +
+    "Contact: " + (entry.contact || "-") + "\n" +
+    "Page: " + (entry.page || "/") + "\n" +
+    "Details: " + (entry.summary || "-")
+  );
+
+  if (!emailSent && !telegramSent) {
     console.error(
-      "Request saved but email was not delivered to",
+      "Request saved but delivery failed to",
       defaultRequestEmailTo + ".",
-      smtpConfigured() ? "SMTP send returned false." : "Configure SMTP or RESEND_API_KEY."
+      smtpConfigured() ? "SMTP send returned false." : "Configure SMTP, RESEND_API_KEY, or TELEGRAM_*."
     );
     throw httpError(503, "Delivery failed");
   }
 
-
   return {
     ok: true,
-    emailSent: true
+    emailSent: emailSent,
+    telegramSent: telegramSent
   };
 }
 
@@ -1901,16 +1929,53 @@ app.post("/api/contact", requestSubmitLimiter, requestSubmitHourlyLimiter, expre
       entry.message.length < 10 || (entry.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(entry.email))) {
     return jsonResponse(response, 400, { error: "Invalid message" });
   }
+  const requestId = crypto.randomUUID();
+  const emailPayload = {
+    id: requestId,
+    createdAt: new Date().toISOString(),
+    source: "quick-contact",
+    contact: [entry.name, entry.phone, entry.email].filter(Boolean).join(" | "),
+    summary: entry.message,
+    language: "hy",
+    page: String(request.headers.referer || "/contact").slice(0, 140)
+  };
+
+  let savedId = null;
   const client = getSupabaseAdminClient();
-  if (!client) return jsonResponse(response, 503, { error: "Message service unavailable" });
-  try {
-    const saved = await client.from("contact_messages").insert(entry).select("id").single();
-    if (saved.error) throw saved.error;
-    return jsonResponse(response, 201, { ok: true, saved: true, id: saved.data.id });
-  } catch (error) {
-    console.error("Contact message save failed:", error.code || "storage_error");
-    return jsonResponse(response, 503, { error: "Message could not be saved" });
+  if (client) {
+    try {
+      const saved = await client.from("contact_messages").insert(entry).select("id").single();
+      if (!saved.error && saved.data) savedId = saved.data.id;
+    } catch (error) {
+      console.warn("Contact message DB save skipped:", error.code || "storage_error");
+    }
   }
+
+  let emailSent = false;
+  try {
+    emailSent = await sendRequestNotificationEmail(emailPayload);
+  } catch (error) {
+    console.warn("Contact email notification failed:", error && (error.status || error.message || "mail_error"));
+  }
+
+  const telegramSent = await sendSalesTelegramNotification(
+    "Smart Tech — New Website Lead\n" +
+    "Name: " + entry.name + "\n" +
+    "Phone: " + entry.phone + "\n" +
+    (entry.email ? "Email: " + entry.email + "\n" : "") +
+    "Message: " + entry.message
+  );
+
+  if (!savedId && !emailSent && !telegramSent) {
+    return jsonResponse(response, 503, { error: "Message could not be delivered" });
+  }
+  return jsonResponse(response, 201, {
+    ok: true,
+    saved: Boolean(savedId),
+    emailSent: emailSent,
+    telegramSent: telegramSent,
+    id: savedId || requestId
+  });
 });
 
 app.post("/api/request", requestSubmitLimiter, requestSubmitHourlyLimiter, express.json({ limit: "10kb" }), requestJsonGuard, requestSiteGuard, async (request, response) => {

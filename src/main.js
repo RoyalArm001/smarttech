@@ -363,7 +363,14 @@
     if (page === "projects") return site.sections.projects();
     if (page === "album") return site.sections.album();
     if (page === "chat") return site.sections.chatPage();
-    if (page === "project") return site.sections.projectDetail(currentRoute().id);
+    if (page === "project") {
+      var projId = currentRoute().id;
+      var detailMarkup = site.sections.projectDetail(projId);
+      var leadMarkup = typeof site.sections.quickLeadForm === "function"
+        ? '<section class="section"><div class="container">' + site.sections.quickLeadForm({ id: "quick-lead-project-" + projId, source: "project-" + projId }) + "</div></section>"
+        : "";
+      return detailMarkup + leadMarkup;
+    }
     if (page === "request") return site.sections.request();
     if (page === "member") return site.sections.memberDetail(currentRoute().id);
     if (page === "partners") return site.sections.partners();

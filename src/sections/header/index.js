@@ -133,7 +133,8 @@
       return navData.map(function (item) {
         var route = navRouteFromItem(item);
         var href = site.utils.pageUrl(route);
-        var label = item.label || site.i18n.get("nav." + route, route);
+        var blogLabels = { hy: "Բլոգ", ru: "Блог", en: "Blog" };
+        var label = item.label || site.i18n.get("nav." + route, route === "blog" ? (blogLabels[site.i18n.language] || "Բլոգ") : route);
         var children = (item.submenu || item.children) && typeof site.content.buildNavChildren === "function"
           ? site.content.buildNavChildren(route) || []
           : [];

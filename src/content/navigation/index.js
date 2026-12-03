@@ -14,6 +14,10 @@
 
   var navLabelFallbacks = {
     "nav.servicesAll": { hy: "Բոլոր ծառայությունները", en: "All services", ru: "Все услуги" },
+    "nav.calculator": { hy: "Տեսահսկման հաշվիչ (CCTV)", en: "CCTV Cost Calculator", ru: "Калькулятор CCTV" },
+    "nav.maintenance": { hy: "Տեխնիկական սպասարկում (SLA)", en: "Maintenance SLA Plans", ru: "Сервисное обслуживание" },
+    "nav.developers": { hy: "Կառուցապատողների և բանկերի համար", en: "For Developers & Banks", ru: "Для застройщиков и банков" },
+    "nav.blog": { hy: "Բլոգ", en: "Blog", ru: "Блог" },
     "nav.projectsAll": { hy: "Բոլորը", en: "All", ru: "Все" },
     "nav.projectsCurrent": { hy: "Ընթացիկ", en: "In progress", ru: "Текущие" },
     "nav.projectsCompleted": { hy: "Ավարտված", en: "Completed", ru: "Завершённые" },
@@ -49,6 +53,7 @@
     { href: "#projects", submenu: true },
     { href: "#team", submenu: true },
     { href: "#partners" },
+    { href: "#blog" },
     { href: "#about" },
     { href: "#contact" },
     { href: "#chat" }
@@ -61,7 +66,10 @@
         serviceById[service.id] = service;
       });
       var items = [
-        navItem(site.utils.pageUrl("services"), "nav.servicesAll")
+        navItem(site.utils.pageUrl("services"), "nav.servicesAll"),
+        navItem(site.utils.pageUrl("calculator"), "nav.calculator"),
+        navItem(site.utils.pageUrl("maintenance"), "nav.maintenance"),
+        navItem(site.utils.pageUrl("developers"), "nav.developers")
       ];
       featuredServiceIds.forEach(function (id) {
         var service = serviceById[id];
