@@ -24,9 +24,9 @@
     var nav = site.i18n.get("nav");
     var language = site.i18n.language || "hy";
     var footerLabels = {
-      hy: { views: "Դիտումներ", socials: "Սոցիալական հղումներ", mail: "Գրել նամակ", info: "Տեղեկատվություն", assistant: "AI օգնական" },
-      en: { views: "Views", socials: "Social links", mail: "Send email", info: "Info", assistant: "AI assistant" },
-      ru: { views: "Просмотры", socials: "Социальные ссылки", mail: "Написать на почту", info: "Инфо", assistant: "AI-ассистент" }
+      hy: { views: "Դիտումներ", socials: "Սոցիալական հղումներ", mail: "Գրել նամակ", info: "Տեղեկատվություն", assistant: "AI օգնական", calculator: "CCTV հաշվիչ", maintenance: "Սպասարկում", developers: "Կառուցապատողներին", blog: "Բլոգ", address: "Վազգեն Սարգսյան 10, Երևան" },
+      en: { views: "Views", socials: "Social links", mail: "Send email", info: "Info", assistant: "AI assistant", calculator: "CCTV Calculator", maintenance: "Maintenance", developers: "For Developers", blog: "Blog", address: "10 Vazgen Sargsyan St, Yerevan" },
+      ru: { views: "Просмотры", socials: "Социальные ссылки", mail: "Написать на почту", info: "Инфо", assistant: "AI-ассистент", calculator: "Калькулятор CCTV", maintenance: "Обслуживание", developers: "Застройщикам", blog: "Блог", address: "ул. Вазгена Саргсяна 10, Ереван" }
     };
     var infoLabels = {
       hy: { help: "Օգնություն", faq: "FAQ", terms: "Պայմաններ", privacy: "Գաղտնիություն", disclaimer: "Նշում" },
@@ -39,12 +39,27 @@
     var quickLinks = [
       { href: site.utils.pageUrl("services"), label: nav.services },
       { href: site.utils.pageUrl("projects"), label: nav.projects },
+      { href: site.utils.pageUrl("calculator"), label: footerCopy.calculator },
+      { href: site.utils.pageUrl("maintenance"), label: footerCopy.maintenance },
+      { href: site.utils.pageUrl("developers"), label: footerCopy.developers },
+      { href: site.utils.pageUrl("blog"), label: footerCopy.blog },
       { href: site.utils.pageUrl("request"), label: nav.request || site.i18n.get("common.proposal", "Request") },
-      { href: site.utils.pageUrl("team"), label: nav.team },
-      { href: site.utils.pageUrl("contact"), label: nav.contact },
-      { href: site.utils.pageUrl("partners"), label: nav.partners },
-      { href: site.utils.pageUrl("chat"), label: footerCopy.assistant }
+      { href: site.utils.pageUrl("contact"), label: nav.contact }
     ];
+    var phones = (contacts.phones && contacts.phones.length) ? contacts.phones : [{ number: "+37477424643" }, { number: "+37496424643" }];
+    var footerPhonesMarkup = phones.map(function (p) {
+      return '<a href="' + e(site.utils.telHref(p.number)) + '" data-track-goal="phone_click">' + e(site.utils.phoneDisplay(p.number)) + '</a>';
+    }).join("");
+    var footerContactsStrip = '' +
+      '<div class="footer-contacts-strip">' +
+        '<div class="footer-contact-group">' +
+          footerPhonesMarkup +
+          '<a href="https://wa.me/37477424643" target="_blank" rel="noopener noreferrer" data-track-goal="whatsapp_click">WhatsApp</a>' +
+          '<a href="viber://chat?number=%2B37477424643" target="_blank" rel="noopener noreferrer" data-track-goal="viber_click">Viber</a>' +
+          '<a href="mailto:' + e(contacts.email || "info@smarttechllc.am") + '">' + e(contacts.email || "info@smarttechllc.am") + '</a>' +
+        '</div>' +
+        '<span class="footer-contact-address">' + e(footerCopy.address) + '</span>' +
+      '</div>';
     var infoLinks = [
       { href: site.utils.pageUrl("help"), label: infoCopy.help },
       { href: site.utils.pageUrl("faq"), label: infoCopy.faq },
@@ -75,6 +90,7 @@
 
     return '' +
       '<div class="container footer-inner">' +
+        footerContactsStrip +
         '<div class="footer-bottom">' +
           '<a class="footer-bottom-brand notranslate" href="' + e(site.utils.pageUrl("home")) + '" translate="no">' +
             '<img src="' + e(logoSrc) + '" alt="Smart Tech logo" loading="lazy">' +

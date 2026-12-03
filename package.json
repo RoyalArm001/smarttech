@@ -19,6 +19,7 @@
     "test:translations": "node tools/test-public-translations.cjs",
     "sync:pages": "node -e \"require('fs').cpSync('pages','lib/page-templates',{recursive:true,force:true}); console.log('Synced pages/ -> lib/page-templates/')\"",
     "check": "node lib/check-syntax.js",
+    "test:ssr": "node scripts/test-ssr-sitemap.cjs",
     "test:smtp": "node lib/test-smtp.js",
     "lint": "echo \"No linting configured. Add ESLint or a linter if needed.\"",
     "diagnose": "node tools/cpanel-diagnose.js"

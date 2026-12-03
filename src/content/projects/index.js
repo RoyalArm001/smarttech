@@ -265,10 +265,38 @@
       works: ["Էլեկտրամոնտաժ", "Տեսահսկում", "Հրդեհային ազդարարում", "Մուտքի վերահսկում", "Կապի համակարգեր"],
       images: [jobBase + "wildberries-1.png", jobBase + "wildberries-2.png"],
       systemImages: [system.electrical, system.cctv, system.alarmPanel, system.access, system.serverRack]
+    },
+    {
+      id: "reset-wellness-club",
+      title: "Reset Wellness Club",
+      status: "current",
+      stage: "handover",
+      phase: "Ընթացքում · տեղադրում, Կոմիտասի պողոտա 60",
+      works: ["Անվտանգության համակարգերի մալուխային աշխատանքներ", "Տեսահսկման համակարգերի մալուխային աշխատանքներ", "Դռների համակարգերի մալուխային աշխատանքներ"],
+      images: ["/img/projects/reset-wellness-club/reception-806fb7b1b212.jpg", "/img/projects/reset-wellness-club/cardio-ba0dbc122c35.jpg", "/img/projects/reset-wellness-club/gym-b7959ce645ca.jpg", "/img/projects/reset-wellness-club/weights-90b6394fe056.jpg", "/img/projects/reset-wellness-club/aerial-studio-b9c5e87da387.jpg", "/img/projects/reset-wellness-club/pool-30f080edede2.jpg"],
+      systemImages: [system.cctv, system.alarmPanel, system.access],
+      translations: {
+        en: { title: "Reset Wellness Club", phase: "In progress · installation, 60 Komitas Avenue", works: ["Cabling for security systems", "Cabling for video surveillance systems", "Cabling for door systems"] },
+        ru: { title: "Reset Wellness Club", phase: "В процессе · монтаж, проспект Комитаса, 60", works: ["Прокладка кабелей систем безопасности", "Прокладка кабелей видеонаблюдения", "Прокладка кабелей систем доступа"] }
+      }
+    },
+    {
+      id: "arm-construct-komitas-60",
+      title: "Arm Construct",
+      status: "current",
+      stage: "installation",
+      phase: "Ընթացքում · տեղադրում, Կոմիտասի պողոտա 60",
+      works: ["Տեսահսկման համակարգերի տեղադրում", "Հակահրդեհային համակարգերի տեղադրում", "Աուդիո համակարգերի տեղադրում"],
+      images: ["/img/projects/arm-construct/arm-construct-logo.jpg", "/img/services/installation_surveillance_systems.jpg", "/img/services/fire-security.jpg", "/img/services/audio_systems.jpg"],
+      systemImages: [system.cctv, system.alarmPanel, system.audio],
+      translations: {
+        en: { title: "Arm Construct", phase: "In progress · installation, 60 Komitas Avenue", works: ["Video surveillance system installation", "Fire alarm system installation", "Audio system installation"] },
+        ru: { title: "Arm Construct", phase: "В процессе · монтаж, проспект Комитаса, 60", works: ["Установка систем видеонаблюдения", "Установка систем пожарной сигнализации", "Установка аудиосистем"] }
+      }
     }
   ];
 
-  var activeProjectIds = ["atlantis-yerevan", "sunday-towers", "e1-residence", "dalan", "abovyan", "wyndham", "only-one", "bidek", "pallada-tsaghkadzor"];
+  var activeProjectIds = ["atlantis-yerevan", "sunday-towers", "reset-wellness-club", "arm-construct-komitas-60", "e1-residence", "dalan", "abovyan", "wyndham", "only-one", "bidek", "pallada-tsaghkadzor"];
   site.content.featuredProjectId = "atlantis-yerevan";
   site.content.activeProjectIds = activeProjectIds;
   var projectStatusLabels = {

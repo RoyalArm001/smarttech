@@ -3,7 +3,7 @@
   if (projectSeoData && site.cms) {
     try { site.cms.apply({ collections: { projects: [JSON.parse(projectSeoData.textContent)] } }); } catch (error) { /* The public API can still load the project. */ }
   }
-  var pages = ["home", "services", "projects", "album", "chat", "request", "partners", "team", "about", "contact", "member", "profile", "login", "licenses", "help", "faq", "terms", "privacy", "disclaimer", "landing", "blog", "article"];
+  var pages = ["home", "services", "projects", "album", "chat", "request", "partners", "team", "about", "contact", "member", "profile", "login", "licenses", "help", "faq", "terms", "privacy", "disclaimer", "landing", "blog", "article", "calculator", "maintenance", "developers"];
   var landingSlugs = [
     "cctv-installation-yerevan",
     "fire-alarm-systems-yerevan",
@@ -68,6 +68,7 @@
 
   var googleAnalyticsMeasurementId = "G-1SC80R2NZE";
   var DISABLE_GOOGLE_TRANSLATE = true; // Set to true to disable Google Translate widget for faster performance
+  var CMS_PANEL_API_PAUSED = true; // CMS panel API requests (/api/content, /api/album, polling) are paused while admin CMS is inactive
 
   function runtimeConfig() {
     return window.SmartTechRuntimeConfig || {};
@@ -376,6 +377,9 @@
     if (page === "landing") return site.sections.landingPage(currentRoute().id);
     if (page === "blog") return site.sections.blogIndex();
     if (page === "article") return site.sections.articlePage(currentRoute().id);
+    if (page === "calculator" && typeof site.sections.calculatorPage === "function") return site.sections.calculatorPage();
+    if (page === "maintenance" && typeof site.sections.maintenancePage === "function") return site.sections.maintenancePage();
+    if (page === "developers" && typeof site.sections.developersPage === "function") return site.sections.developersPage();
 
     return site.sections.hero();
   }
@@ -699,6 +703,7 @@
   }
 
   function loadAdminAlbumPhotosIfNeeded() {
+    if (CMS_PANEL_API_PAUSED) return;
     if (currentRoute().page !== "album" || adminAlbumLoading || typeof window.fetch !== "function") return;
     adminAlbumLoading = true;
 
@@ -808,6 +813,9 @@
     if (!DISABLE_GOOGLE_TRANSLATE) enforceHiddenGoogleTranslateUi();
     setupContactForm();
     setupRequestBuilder();
+    if (typeof site.sections.bindConversionWidgets === "function") {
+      site.sections.bindConversionWidgets();
+    }
     setupReveal();
     setupRevealSlides();
     setupHomeServiceStream();
@@ -5142,7 +5150,7 @@
   }
 
   function loadCmsContent(fresh) {
-    if (window.location.protocol === "file:" || typeof window.fetch !== "function") {
+    if (CMS_PANEL_API_PAUSED || window.location.protocol === "file:" || typeof window.fetch !== "function") {
       return Promise.resolve(false);
     }
 
@@ -5185,11 +5193,15 @@
   setupThemeToggle();
   setupLanguageSwitcher();
 
-  loadCmsContent().finally(bootSite);
+  if (CMS_PANEL_API_PAUSED) {
+    bootSite();
+  } else {
+    loadCmsContent().finally(bootSite);
+  }
 
   var refreshingPublicContent = false;
   function refreshPublicProjects() {
-    if (!firstRenderDone || document.hidden || refreshingPublicContent || ['home', 'projects', 'project', 'team', 'member'].indexOf(currentRoute().page) < 0) return;
+    if (CMS_PANEL_API_PAUSED || !firstRenderDone || document.hidden || refreshingPublicContent || ['home', 'projects', 'project', 'team', 'member'].indexOf(currentRoute().page) < 0) return;
     refreshingPublicContent = true;
     var previous = site.cms && site.cms.signature;
     var route = window.location.href;
@@ -5197,10 +5209,12 @@
       if (route === window.location.href && site.cms && site.cms.signature !== previous) render(true);
     }).finally(function () { refreshingPublicContent = false; });
   }
-  window.addEventListener('focus', refreshPublicProjects);
-  document.addEventListener('visibilitychange', refreshPublicProjects);
-  window.addEventListener('storage', function (event) { if (event.key === 'smarttech.cms.updated') refreshPublicProjects(); });
-  window.setInterval(refreshPublicProjects, 30000);
+  if (!CMS_PANEL_API_PAUSED) {
+    window.addEventListener('focus', refreshPublicProjects);
+    document.addEventListener('visibilitychange', refreshPublicProjects);
+    window.addEventListener('storage', function (event) { if (event.key === 'smarttech.cms.updated') refreshPublicProjects(); });
+    window.setInterval(refreshPublicProjects, 30000);
+  }
 
   // Make sure PWA button appears if prompt was captured before first render finished
   setupPwaInstallButton();

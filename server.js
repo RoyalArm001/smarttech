@@ -45,6 +45,7 @@ function cms() {
   return cmsModule;
 }
 const seo = require("./lib/seo-config");
+const ssrRenderer = require("./lib/ssr-renderer");
 const chatLocalKnowledge = require("./lib/chat-local-knowledge");
 const appMode = require("./lib/app-mode");
 const https = require("https");
@@ -235,7 +236,10 @@ const pageShellAliases = {
   disclaimer: "about.html",
   blog: "blog.html",
   landing: "landing.html",
-  article: "article.html"
+  article: "article.html",
+  calculator: "services.html",
+  maintenance: "services.html",
+  developers: "about.html"
 };
 
 seoLandings.landingPages.forEach(function (landing) {
@@ -1813,7 +1817,10 @@ if (appMode.isAdmin()) {
   });
 }
 
+const cmsPanelApiPaused = process.env.SMARTTECH_ENABLE_CMS_API !== "true";
+
 if (appMode.isWebEnabled()) require('./lib/project-seo-routes')(app, async () => {
+  if (cmsPanelApiPaused) return require('./lib/project-seo').catalog;
   const data = await fetchSupabasePublicData();
   return data && Array.isArray(data.collections?.projects) ? data.collections.projects : require('./lib/project-seo').catalog;
 });
@@ -1834,6 +1841,9 @@ app.get("/sitemap.xml", publicApiLimiter, (request, response) => {
 
 if (appMode.isWebEnabled()) {
 app.get("/api/album", publicApiLimiter, async (request, response) => {
+  if (cmsPanelApiPaused) {
+    return jsonResponse(response, 200, { photos: [], paused: true });
+  }
   if (envValue(['PUBLIC_CONTENT_SOURCE'], 'repository') === 'repository') return jsonResponse(response, 200, require('./lib/repository-content').album());
   const client = getSupabaseAdminClient();
   if (client) {
@@ -1846,8 +1856,11 @@ app.get("/api/album", publicApiLimiter, async (request, response) => {
 });
 
 app.get("/api/content", publicApiLimiter, async (request, response) => {
-  const supabaseData = await fetchSupabasePublicData(request.query.refresh === '1');
   response.setHeader('Cache-Control', 'no-store');
+  if (cmsPanelApiPaused) {
+    return jsonResponse(response, 200, { version: 1, updatedAt: null, paused: true, source: "paused", collections: {} });
+  }
+  const supabaseData = await fetchSupabasePublicData(request.query.refresh === '1');
   if (!supabaseData && request.query.refresh === '1') return jsonResponse(response, 503, { error: 'Content refresh unavailable' });
   jsonResponse(response, 200, supabaseData || publicCmsPayload());
 });
@@ -1857,6 +1870,8 @@ app.get("/api/status", publicApiLimiter, (request, response) => {
   jsonResponse(response, 200, {
     runtime: typeof PhusionPassenger !== 'undefined' ? "passenger" : "node",
     environment: process.env.NODE_ENV || 'development',
+    cmsApi: cmsPanelApiPaused ? "paused" : "active",
+    adminPanel: appMode.isAdminEnabled() ? "enabled" : "disabled",
     email: {
       configured: emailReady,
       smtp: smtpConfigured(),
@@ -3136,7 +3151,7 @@ app.get(/^\/profile\/[a-z0-9][a-z0-9._-]{2,79}\/?$/i, (request, response) => {
   sendStatic(response, path.resolve(siteDir, "pages", "profile.html"));
 });
 
-app.use((request, response) => {
+app.use((request, response, next) => {
   if (request.path && request.path.indexOf("/api/") === 0) {
     response.status(404).json({ error: "Not found" });
     return;
@@ -3150,7 +3165,7 @@ app.use((request, response) => {
     return;
   }
   if (appMode.isWebEnabled()) {
-    serveWeb(request, response);
+    Promise.resolve(serveWeb(request, response)).catch(next);
     return;
   }
   response.status(404).send("Not found");
@@ -3353,7 +3368,7 @@ function serveAdmin(request, response) {
   response.end("Not found");
 }
 
-function serveWeb(request, response) {
+async function serveWeb(request, response) {
   const requestUrl = new URL(request.url, "http://localhost");
   const redirectLocation = request.method === "GET" || request.method === "HEAD"
     ? extensionlessRedirectLocation(requestUrl)
@@ -3375,6 +3390,33 @@ function serveWeb(request, response) {
   if (/^profile\/[a-z0-9][a-z0-9._-]{2,79}$/i.test(targetInfo.relative.replace(/\\/g, "/").replace(/\/+$/, ""))) {
     sendStatic(response, path.resolve(siteDir, "pages", "profile.html"));
     return;
+  }
+
+  if ((request.method === "GET" || request.method === "HEAD") && ssrRenderer.resolveRoute(requestUrl.pathname, requestUrl.searchParams)) {
+    try {
+      let supabaseData = null;
+      if (!cmsPanelApiPaused) {
+        try {
+          supabaseData = await Promise.race([
+            fetchSupabasePublicData(),
+            new Promise((resolve) => setTimeout(() => resolve(null), 1500))
+          ]);
+        } catch (e) {
+          supabaseData = null;
+        }
+      }
+      const ssrHtml = ssrRenderer.renderPageHtml(requestUrl, { supabaseData });
+      if (ssrHtml) {
+        response.writeHead(200, {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "public, max-age=0, s-maxage=60, must-revalidate"
+        });
+        response.end(request.method === "HEAD" ? undefined : ssrHtml);
+        return;
+      }
+    } catch (ssrError) {
+      console.warn("SSR render fallback to static for", requestUrl.pathname, ssrError && ssrError.message ? ssrError.message : ssrError);
+    }
   }
 
   let target = resolveStaticTarget(targetInfo);

@@ -93,8 +93,10 @@
           (faq ? '<section class="seo-article-faq reveal"><h2>' + e(text.faq) + '</h2>' + faq + "</section>" : "") +
           '<div class="seo-article-cta reveal">' +
             '<a class="button button-primary" href="' + e(site.utils.pageUrl("request")) + '">' + e(text.quote) + '</a>' +
+            '<a class="button button-whatsapp" href="https://wa.me/37477424643" target="_blank" rel="noopener noreferrer" data-track-goal="whatsapp_click">WhatsApp</a>' +
             '<a class="button button-secondary" href="' + e(blogUrl()) + '">' + e(text.all) + '</a>' +
           "</div>" +
+          (typeof site.sections.quickLeadForm === "function" ? site.sections.quickLeadForm({ id: "quick-lead-article-" + article.slug, source: "blog-" + article.slug }) : "") +
         "</div>" +
       "</section>";
   };

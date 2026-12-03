@@ -19,6 +19,7 @@
     return site.i18n.pickLanguageDictionary({
       hy: {
         title: "Smart Tech AI",
+        intro: "Բարև։ Ես Smart Tech LLC-ի պաշտոնական AI խորհրդատուն եմ։ Կարող եմ օգնել տեսահսկման (CCTV), հրդեհային ազդանշանի, մուտքի վերահսկման, ցանցերի, էլեկտրամոնտաժի և BMS համակարգերի ընտրության ու նախնական հաշվարկի հարցերում։",
         input: "Նկարագրեք խնդիրը կամ գրեք ձեր հարցը…",
         send: "Ուղարկել",
         typing: "Գրում է...",
@@ -26,6 +27,7 @@
       },
       en: {
         title: "Smart Tech AI",
+        intro: "Hello! I am the official AI assistant of Smart Tech LLC. Ask me about CCTV, fire alarm systems, access control, structured cabling, electrical works, BMS automation or request a site survey.",
         input: "Ask your question...",
         send: "Send",
         typing: "Typing...",
@@ -33,6 +35,7 @@
       },
       ru: {
         title: "Smart Tech AI",
+        intro: "Здравствуйте! Я официальный AI-консультант Smart Tech LLC. Помогу с подбором и расчётом видеонаблюдения (CCTV), пожарной сигнализации, СКУД, сетей, электромонтажа и систем BMS в Армении.",
         input: "Напишите вопрос...",
         send: "Отправить",
         typing: "Печатает...",
@@ -103,7 +106,7 @@
             '<div class="chat-page-welcome">' +
               '<h1>' + e(copy.title) + "</h1>" +
             "</div>" +
-            '<div class="chat-page-message chat-page-message-bot chat-page-message-intro" data-chat-page-intro></div>' +
+            '<div class="chat-page-message chat-page-message-bot chat-page-message-intro" data-chat-page-intro>' + e(copy.intro) + '</div>' +
           "</div>" +
         "</div>" +
         '<div class="chat-page-bottom">' +

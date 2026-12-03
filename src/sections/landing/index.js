@@ -146,9 +146,10 @@
             '<div class="seo-landing-cta-actions">' +
               '<a class="button button-primary" href="' + e(requestUrl) + '">' + e(text.request) + '</a>' +
               '<a class="button button-secondary" href="' + e(contactUrl) + '">' + e(text.contact) + '</a>' +
-              '<a class="button button-secondary" href="https://wa.me/37496424643" target="_blank" rel="noopener noreferrer">WhatsApp</a>' +
+              '<a class="button button-whatsapp" href="https://wa.me/37477424643" target="_blank" rel="noopener noreferrer" data-track-goal="whatsapp_click">WhatsApp</a>' +
             "</div>" +
           "</aside>" +
+          (typeof site.sections.quickLeadForm === "function" ? site.sections.quickLeadForm({ id: "quick-lead-landing-" + landing.slug, source: "landing-" + landing.slug }) : "") +
         "</div>" +
       "</section>";
   };

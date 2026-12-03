@@ -517,7 +517,13 @@
       return renderHomeTeamCard(member, "home-team-preview-card", false);
     }).join("");
 
+    var majorClientsBlock = typeof site.sections.majorClientsStrip === "function" ? site.sections.majorClientsStrip() : "";
+    var homeQuickLead = typeof site.sections.quickLeadForm === "function"
+      ? site.sections.quickLeadForm({ id: "quick-lead-home", source: "home-cta" })
+      : "";
+
     return "" +
+      majorClientsBlock +
       '<section class="section home-overview" id="services">' +
         '<div class="container">' +
           '<div class="section-head compact-head home-overview-head reveal">' +
@@ -533,12 +539,15 @@
       "</section>" +
       homeClientsSection +
       '<section class="home-contact-cta" id="contact">' +
-        '<div class="container home-contact-inner reveal">' +
-          "<div>" +
-            "<h2>" + e(site.i18n.get("home.contactTitle")) + "</h2>" +
-            "<p>" + e(site.i18n.get("home.contactText")) + "</p>" +
+        '<div class="container">' +
+          '<div class="home-contact-inner reveal">' +
+            "<div>" +
+              "<h2>" + e(site.i18n.get("home.contactTitle")) + "</h2>" +
+              "<p>" + e(site.i18n.get("home.contactText")) + "</p>" +
+            "</div>" +
+            '<a class="button button-primary" href="' + e(site.utils.pageUrl("request")) + '">' + e(site.i18n.get("common.requestSurvey", site.i18n.get("common.proposal", site.i18n.get("common.consultation")))) + "</a>" +
           "</div>" +
-          '<a class="button button-primary" href="' + e(site.utils.pageUrl("request")) + '">' + e(site.i18n.get("common.requestSurvey", site.i18n.get("common.proposal", site.i18n.get("common.consultation")))) + "</a>" +
+          homeQuickLead +
         "</div>" +
       "</section>" +
       '<section class="section home-projects-showcase" id="projects">' +

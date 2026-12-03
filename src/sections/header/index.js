@@ -217,6 +217,13 @@
       '<a class="profile-page-link' + (page === "profile" || page === "login" ? " is-active" : "") + '" href="/login" aria-label="' + e(profileLabel) + '" title="' + e(profileLabel) + '">' +
         profilePageSvg() +
       "</a>";
+    var contacts = site.content.contacts || {};
+    var primaryPhone = (contacts.phones && contacts.phones[0] && contacts.phones[0].number) || "+37477424643";
+    var headerPhoneLink = '' +
+      '<a class="header-phone-link notranslate" href="' + e(site.utils.telHref(primaryPhone)) + '" data-track-goal="phone_click" aria-label="Call ' + e(site.utils.phoneDisplay(primaryPhone)) + '" translate="no">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z"/></svg>' +
+        '<span>' + e(site.utils.phoneDisplay(primaryPhone)) + '</span>' +
+      '</a>';
     return '' +
       '<div class="container header-inner">' +
         '<a class="brand ' + (hasLogo ? "" : "brand-no-logo ") + 'notranslate" href="' + e(site.utils.pageUrl("home")) + '" aria-label="Smart Tech home" translate="no">' +
@@ -241,6 +248,7 @@
           '</div>' +
         '</nav>' +
         '<div class="header-actions">' +
+          headerPhoneLink +
           '<button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="main-menu-panel">' +
             '<span></span><span></span><span></span>' +
           '</button>' +

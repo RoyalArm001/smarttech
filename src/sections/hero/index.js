@@ -74,7 +74,8 @@
               '<p class="hero-lead" data-i18n-key="hero.lead">' + e(site.i18n.get("hero.lead")) + '</p>' +
               '<div class="button-row">' +
                 '<a class="button button-primary" href="' + e(site.utils.pageUrl("request")) + '">' + e(heroActionCopy.primary) + '</a>' +
-                '<a class="button button-light" href="' + e(site.utils.pageUrl("request")) + '">' + e(heroActionCopy.secondary) + '</a>' +
+                '<a class="button button-whatsapp" href="https://wa.me/37477424643" target="_blank" rel="noopener noreferrer" data-track-goal="whatsapp_click">WhatsApp</a>' +
+                '<a class="button button-light" href="' + e(site.utils.pageUrl("calculator")) + '">' + e(language === "ru" ? "Калькулятор CCTV" : (language === "en" ? "CCTV Calculator" : "Տեսահսկման հաշվիչ")) + '</a>' +
               '</div>' +
             '</div>' +
             '<div class="hero-panel reveal">' +
