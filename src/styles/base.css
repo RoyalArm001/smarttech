@@ -418,17 +418,20 @@ body.is-entry-loading {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 24px;
-  padding: 14px 0 12px;
+  gap: 6px 14px;
+  padding: 9px 0 8px;
   border-bottom: 1px solid rgba(20, 33, 38, 0.12);
-  font-size: 0.9rem;
+  font-size: 0.8rem;
+  line-height: 1.25;
 }
 body.ui-theme-dark .footer-contacts-strip {
   border-bottom-color: rgba(255, 255, 255, 0.12);
 }
 .footer-contacts-strip a {
   color: #087b70;
+  font-size: 0.8rem;
   font-weight: 700;
+  white-space: nowrap;
   text-decoration: none;
 }
 body.ui-theme-dark .footer-contacts-strip a {
@@ -439,14 +442,20 @@ body.ui-theme-dark .footer-contacts-strip a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 18px;
+  gap: 6px 14px;
 }
 .footer-contact-address {
   color: var(--muted, #4a5d63);
+  font-size: 0.78rem;
   font-weight: 500;
 }
 body.ui-theme-dark .footer-contact-address {
   color: rgba(255, 255, 255, 0.84);
+}
+@media (max-width: 640px) {
+  .footer-contacts-strip { padding: 8px 0; font-size: 0.76rem; }
+  .footer-contacts-strip a { font-size: 0.76rem; }
+  .footer-contact-address { font-size: 0.74rem; }
 }
 
 /* Floating WhatsApp / Viber / Call Dock */

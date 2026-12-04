@@ -56,7 +56,6 @@
           footerPhonesMarkup +
           '<a href="https://wa.me/37477424643" target="_blank" rel="noopener noreferrer" data-track-goal="whatsapp_click">WhatsApp</a>' +
           '<a href="viber://chat?number=%2B37477424643" target="_blank" rel="noopener noreferrer" data-track-goal="viber_click">Viber</a>' +
-          '<a href="mailto:' + e(contacts.email || "info@smarttechllc.am") + '">' + e(contacts.email || "info@smarttechllc.am") + '</a>' +
         '</div>' +
         '<span class="footer-contact-address">' + e(footerCopy.address) + '</span>' +
       '</div>';
