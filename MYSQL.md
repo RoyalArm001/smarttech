@@ -1,5 +1,7 @@
 # MySQL rollout on cPanel
 
+For an existing installation, back up the private .env outside the web root and run `npm run env:prepare` in the application root. This removes old POSTGRES_* and SUPABASE_JWT_SECRET entries, preserves populated MySQL settings, generates a missing SESSION_SECRET and defaults new installations to repository mode. Set DB_USER and DB_PASSWORD in the private file. Quote passwords containing #. Both npm run db and admin/server.js load the root .env. Environment variables supplied by Passenger take precedence. Switch PUBLIC_CONTENT_SOURCE to mysql only after import and verification.
+
 This guide supersedes the public-only configuration in CPANEL.md for MySQL mode.
 Keep the existing release and its environment intact. Back up MySQL, PostgreSQL, Auth IDs and storage inventory privately. Verify restoration into a separate staging database. Never upload private exports to the document root.
 

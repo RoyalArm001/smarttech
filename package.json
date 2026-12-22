@@ -4,6 +4,7 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
+    "env:prepare": "node scripts/prepare-env.cjs",
     "db": "node scripts/mysql.cjs",
     "test:mysql": "node --test scripts/mysql.test.cjs",
     "start": "node new-start.js",

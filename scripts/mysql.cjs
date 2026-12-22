@@ -1,6 +1,8 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const envFile = path.resolve(__dirname,'../.env');
+if (require.main === module && fs.existsSync(envFile)) process.loadEnvFile(envFile);
 const crypto = require('node:crypto');
 const s = require('../lib/mysql-store');
 async function migrate() {
