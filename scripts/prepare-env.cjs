@@ -36,10 +36,13 @@ function prepare(input) {
 
 if (require.main === module) {
   const file = path.resolve(__dirname,'../.env');
-  if (!fs.lstatSync(file).isFile()) throw Error('Expected a regular .env file');
-  const input = fs.readFileSync(file,'utf8');
+  const stat = fs.lstatSync(file,{throwIfNoEntry:false});
+  if (stat && !stat.isFile()) throw Error('Expected a regular .env file');
+  const input = stat ? fs.readFileSync(file,'utf8') : '';
   const output = prepare(input);
-  if (input !== output) {
+  if (!stat) {
+    fs.writeFileSync(file,output,{flag:'wx',mode:0o600});
+  } else if (input !== output) {
     const temp = file+'.'+crypto.randomUUID();
     fs.writeFileSync(temp,output,{flag:'wx',mode:0o600});
     fs.renameSync(temp,file);
