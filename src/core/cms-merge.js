@@ -137,6 +137,11 @@
       if (!payload || !payload.collections) return;
 
       var collections = payload.collections;
+      if (payload.source === "mysql") {
+        ["services","team","projects"].forEach(function (key) {
+          if (Array.isArray(collections[key])) site.content[key] = collections[key].slice();
+        });
+      }
       if (collections.contacts) {
         site.content.contacts = deepMerge(site.content.contacts || {}, collections.contacts);
       }

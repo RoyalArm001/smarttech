@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'deploy', 'cpanel');
 const marker = '.smarttech-package';
 const roots = ['src','pages','lib','admin','vendor','sql','scripts','img','content'];
-const files = ['package.json','package-lock.json','app.js','new-start.js','server.js','manifest.json','robots.txt','sitemap.xml','llms.txt','CPANEL.md','CPANEL-VALIDATION.md','tools/start-local.js','tools/cpanel-diagnose.js'];
+const files = ['package.json','package-lock.json','app.js','new-start.js','server.js','manifest.json','robots.txt','sitemap.xml','llms.txt','CPANEL.md','MYSQL.md','CPANEL-VALIDATION.md','tools/test-public-translations.cjs','tools/start-local.js','tools/cpanel-diagnose.js'];
 const forbiddenDirectories = new Set(['node_modules','.git','dist','deploy','data','published','admin-album','migration-private']);
 const copied = [];
 function copy(relative) {
@@ -51,11 +51,11 @@ for (const relative of [...roots,...files]) copy(relative);
 // Generate a value-free environment template, independent of developer credentials.
 const names = [...new Set(fs.readFileSync(path.join(root,'.env.example'),'utf8').split(/\r?\n/).map(line=>line.match(/^([A-Z][A-Z0-9_]*)=/)?.[1]).filter(Boolean))];
 const env = ['# Fill only in cPanel environment settings or a private .env.','NODE_ENV=production','OPEN_BROWSER=0','PORT=3000',...names.filter(n=>!['NODE_ENV','OPEN_BROWSER','PORT'].includes(n)).map(n=>n+'=')];
-fs.writeFileSync(path.join(output,'.env.example'),env.join('\n')+'\n');
-fs.copyFileSync(path.join(root,'CPANEL.md'),path.join(output,'README.md'));
+fs.writeFileSync(path.join(output,'.env.example'),env.map(line=>({ 'DB_HOST=':'DB_HOST=localhost','DB_PORT=':'DB_PORT=3306','DB_NAME=':'DB_NAME=mdvovqwqjkwglcdq_SmartTech','PUBLIC_CONTENT_SOURCE=':'PUBLIC_CONTENT_SOURCE=mysql' })[line] || line).join('\n')+'\n');
+fs.copyFileSync(path.join(root,'MYSQL.md'),path.join(output,'README.md'));
 fs.writeFileSync(path.join(output,'deployment-manifest.json'),JSON.stringify({
-  generatedAt:new Date().toISOString(), node:'22.23.4', startup:'new-start.js', adminEnabled:false,
-  backend:'Express', database:'Supabase', databaseExportIncluded:false,
-  warning:'Local validation only; configure Supabase credentials and verify cPanel before cutover.', files:copied
+  generatedAt:new Date().toISOString(), node:'22.x', startup:'new-start.js', adminEnabled:false, isolatedAdminStartup:'admin/server.js',
+  backend:'Express', database:'MySQL + Supabase Auth/Storage', databaseExportIncluded:false,
+  warning:'Local validation only; configure MySQL and Supabase credentials and verify cPanel before cutover.', files:copied
 },null,2)+'\n');
-console.log('cPanel + Express + Supabase package created: deploy/cpanel ('+copied.length+' source files).');
+console.log('cPanel + Express + MySQL package created: deploy/cpanel ('+copied.length+' source files).');

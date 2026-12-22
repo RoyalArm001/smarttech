@@ -113,6 +113,8 @@ const adminAllowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
 loadEnvFile(path.resolve(rootDir, ".env"));
 loadEnvFile(path.resolve(rootDir, ".env.local"));
 
+const mysqlMode = process.env.PUBLIC_CONTENT_SOURCE === 'mysql';
+const mysqlStore = require('./lib/mysql-store');
 const app = express();
 app.use(require('./lib/disabled-admin'));
 app.use(httpCompression.expressCompressionMiddleware);
@@ -486,6 +488,7 @@ app.use((request, response, next) => {
 });
 
 async function fetchSupabasePublicData(fresh = false) {
+  if (mysqlMode) return mysqlStore.payload();
   if (envValue(['PUBLIC_CONTENT_SOURCE'], 'repository') === 'repository') return require('./lib/repository-content').payload();
   if (!fresh && publicContentCache && Date.now() - publicContentCache.savedAt < 15000) return publicContentCache.data;
   const recent = !fresh && publicContentCache && Date.now() - publicContentCache.savedAt < 300000 ? publicContentCache.data : null;
@@ -845,6 +848,7 @@ async function getUserSession(request) {
   if (result.error || !user) return null;
 
   const isOwner = String(user.email || "").toLowerCase() === ownerAdminEmail;
+  if (mysqlMode && await mysqlStore.blocked(user.id)) return null;
   let role = isOwner ? "admin" : "member";
   let username = isOwner ? ownerAdminUsername : "";
   let fullName = user.user_metadata && user.user_metadata.full_name ? user.user_metadata.full_name : null;
@@ -1504,7 +1508,8 @@ async function sendSalesTelegramNotification(text) {
 
 async function submitPublicRequest(body, request) {
   const entry = normalizeRequestPayload(body, request);
-  appendRequestLog(entry);
+  if (mysqlMode) await mysqlStore.inbox(entry);
+  else appendRequestLog(entry);
 
   let emailSent = false;
   try {
@@ -1847,7 +1852,7 @@ if (appMode.isAdmin()) {
   });
 }
 
-const cmsPanelApiPaused = process.env.SMARTTECH_ENABLE_CMS_API !== "true";
+const cmsPanelApiPaused = process.env.PUBLIC_CONTENT_SOURCE !== "repository" && !mysqlMode && process.env.SMARTTECH_ENABLE_CMS_API !== "true";
 
 if (appMode.isWebEnabled()) require('./lib/project-seo-routes')(app, async () => {
   if (cmsPanelApiPaused) return require('./lib/project-seo').catalog;
@@ -1855,7 +1860,7 @@ if (appMode.isWebEnabled()) require('./lib/project-seo-routes')(app, async () =>
   return data && Array.isArray(data.collections?.projects) ? data.collections.projects : require('./lib/project-seo').catalog;
 });
 
-if (appMode.isWebEnabled()) require('./lib/publication-routes')(app);
+if (appMode.isWebEnabled()) require('./lib/publication-routes')(app, mysqlMode ? mysqlStore.payload : null);
 
 app.get("/robots.txt", publicApiLimiter, (request, response) => {
   response.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -1863,14 +1868,34 @@ app.get("/robots.txt", publicApiLimiter, (request, response) => {
   response.status(200).send(seo.robotsTxt());
 });
 
-app.get("/sitemap.xml", publicApiLimiter, (request, response) => {
+app.get("/sitemap.xml", publicApiLimiter, async (request, response) => {
   response.setHeader("Content-Type", "application/xml; charset=utf-8");
   response.setHeader("Cache-Control", "public, max-age=3600");
-  response.status(200).send(seo.sitemapXml());
+  const additional = [];
+  if (mysqlMode) {
+    response.setHeader('Cache-Control','no-cache');
+    const posts = (await mysqlStore.payload()).collections.seoArticles;
+    for (const post of posts) if (!Object.hasOwn(seo.routeSeo,'blog-'+post.slug)) {
+      additional.push(require('./lib/seo-articles').buildArticleRouteSeo(post));
+    }
+  }
+  response.status(200).send(seo.sitemapXml(additional));
 });
 
 if (appMode.isWebEnabled()) {
+if (mysqlMode) app.get('/media/:id', async (request,response)=>{
+  if (!/^[a-f0-9-]{36}\.webp$/.test(request.params.id)) return response.sendStatus(404);
+  const [[row]] = await mysqlStore.db().execute('SELECT image FROM st_media WHERE id=?',[request.params.id.slice(0,36)]);
+  if (!row) return response.sendStatus(404);
+  response.set('Cache-Control','public, max-age=31536000, immutable').type('image/webp').send(row.image);
+});
+
 app.get("/api/album", publicApiLimiter, async (request, response) => {
+  if (mysqlMode) {
+    const data = await mysqlStore.payload();
+    const album = require('./lib/repository-content').album(data);
+    return response.json({ photos: [...data.collections.photos, ...album.photos] });
+  }
   if (cmsPanelApiPaused) {
     return jsonResponse(response, 200, { photos: [], paused: true });
   }
@@ -1941,7 +1966,11 @@ app.post("/api/contact", requestSubmitLimiter, requestSubmitHourlyLimiter, expre
   };
 
   let savedId = null;
-  const client = getSupabaseAdminClient();
+  if (mysqlMode) {
+    await mysqlStore.inbox({ ...emailPayload, ...entry });
+    savedId = requestId;
+  }
+  const client = mysqlMode ? null : getSupabaseAdminClient();
   if (client) {
     try {
       const saved = await client.from("contact_messages").insert(entry).select("id").single();
@@ -2016,6 +2045,7 @@ if (appMode.isWebEnabled()) {
       return;
     }
 
+    if (mysqlMode && await mysqlStore.blocked(data.user.id)) return response.sendStatus(403);
     const expiresAt = Number(data.session.expires_at || 0) * 1000;
     let profileUsername = "";
     let profileRole = "member";
@@ -2096,6 +2126,7 @@ if (appMode.isWebEnabled()) {
       return;
     }
 
+    if (mysqlMode && await mysqlStore.blocked(data.user.id)) return response.json({authenticated:false,user:null});
     const isOwner = String(data.user.email || "").toLowerCase() === ownerAdminEmail;
     let role = isOwner ? "admin" : "member";
     let username = isOwner ? ownerAdminUsername : "";
@@ -3504,7 +3535,7 @@ async function serveWeb(request, response) {
       if (ssrHtml) {
         httpCompression.sendCompressed(request, response, 200, {
           "content-type": "text/html; charset=utf-8",
-          "cache-control": "public, max-age=0, s-maxage=60, must-revalidate"
+          "cache-control": "no-cache, must-revalidate"
         }, Buffer.from(ssrHtml, "utf8"));
         return;
       }
@@ -3615,6 +3646,7 @@ function startServer(portToUse) {
   return server;
 }
 
+app.exportPublicData = readSupabasePublicData;
 app.start = (port = defaultPort) => startServer(port);
 if (require.main === module || typeof PhusionPassenger !== 'undefined') {
   startServer(defaultPort);

@@ -4,6 +4,8 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
+    "db": "node scripts/mysql.cjs",
+    "test:mysql": "node --test scripts/mysql.test.cjs",
     "start": "node new-start.js",
     "dev": "node tools/start-local.js",
     "local": "node tools/start-local.js",
@@ -15,7 +17,7 @@
     "package:cpanel": "node scripts/build-cpanel.cjs",
     "import:public": "node scripts/import-public-site.cjs",
     "check:supabase": "node scripts/check-supabase.cjs",
-    "test:cpanel": "node --test scripts/test-public-runtime.cjs scripts/test-public-session.cjs scripts/test-public-repository.cjs scripts/test-passenger-startup.cjs scripts/test-chat-rate-limits.cjs scripts/backup-crypto.test.cjs",
+    "test:cpanel": "node --test --test-concurrency=1 scripts/test-public-runtime.cjs scripts/test-public-session.cjs scripts/test-public-repository.cjs scripts/test-passenger-startup.cjs scripts/test-chat-rate-limits.cjs scripts/backup-crypto.test.cjs",
     "test:translations": "node tools/test-public-translations.cjs",
     "sync:pages": "node -e \"require('fs').cpSync('pages','lib/page-templates',{recursive:true,force:true}); console.log('Synced pages/ -> lib/page-templates/')\"",
     "check": "node lib/check-syntax.js",
@@ -38,7 +40,8 @@
     "@supabase/supabase-js": "^2.55.0",
     "express": "^5.2.1",
     "express-rate-limit": "^8.5.2",
-    "nodemailer": "^9.1.1",
+    "mysql2": "^3.27.0",
+    "nodemailer": "^11.1.0",
     "openai": "^6.42.0",
     "pg": "^8.23.0",
     "sharp": "^0.35.4"

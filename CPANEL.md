@@ -1,3 +1,5 @@
+> For MySQL and the isolated staff console, follow [MYSQL.md](MYSQL.md). The instructions below describe the previous public-only release.
+
 # Smart Tech: cPanel + Express + Supabase
 
 Architecture: Browser -> cPanel / CloudLinux Passenger -> Node.js Express -> Supabase.

@@ -68,7 +68,7 @@
 
   var googleAnalyticsMeasurementId = "G-1SC80R2NZE";
   var DISABLE_GOOGLE_TRANSLATE = true; // Set to true to disable Google Translate widget for faster performance
-  var CMS_PANEL_API_PAUSED = true; // CMS panel API requests (/api/content, /api/album, polling) are paused while admin CMS is inactive
+  var CMS_PANEL_API_PAUSED = false;
 
   function runtimeConfig() {
     return window.SmartTechRuntimeConfig || {};
@@ -5170,7 +5170,7 @@
     }).then(function (response) {
       return response.ok ? response.json() : null;
     }).then(function (payload) {
-      if (payload && site.cms && typeof site.cms.apply === "function") {
+      if (payload && !payload.paused && site.cms && typeof site.cms.apply === "function") {
         site.cms.apply(payload);
       }
       return true;
@@ -5208,7 +5208,7 @@
 
   var refreshingPublicContent = false;
   function refreshPublicProjects() {
-    if (CMS_PANEL_API_PAUSED || !firstRenderDone || document.hidden || refreshingPublicContent || ['home', 'projects', 'project', 'team', 'member'].indexOf(currentRoute().page) < 0) return;
+    if (CMS_PANEL_API_PAUSED || !firstRenderDone || document.hidden || refreshingPublicContent) return;
     refreshingPublicContent = true;
     var previous = site.cms && site.cms.signature;
     var route = window.location.href;
