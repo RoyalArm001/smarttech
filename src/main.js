@@ -5519,3 +5519,84 @@
     }
   }
 })(window.SmartTech);
+
+// Decorative snow is independent of CMS, navigation and page rendering.
+(function () {
+  if (location.protocol === 'file:') return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let canvas, frame, timer, controller;
+  function clearSnow() {
+    cancelAnimationFrame(frame);
+    canvas?.remove();
+    canvas = null;
+    document.getElementById('snow-credit')?.remove();
+  }
+  function showSnow() {
+    const footer = document.getElementById('site-footer');
+    if (footer && !document.getElementById('snow-credit')) {
+      const credit = document.createElement('small');
+      credit.id = 'snow-credit';
+      credit.style.cssText = 'display:block;text-align:center;padding:6px;font-size:11px';
+      credit.innerHTML = '❄ <a href="https://www.met.no/en">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>';
+      footer.after(credit);
+    }
+    if (canvas) return;
+    canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden','true');
+    canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:80';
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return clearSnow();
+    document.body.append(canvas);
+    const flakes = Array.from({length:innerWidth < 720 ? 32 : 86}, () => ({
+      x: Math.random(), y: Math.random(), size: 0.8 + Math.random()*2.3,
+      phase: Math.random()*Math.PI*2
+    }));
+    let last = performance.now();
+    function draw(now) {
+      frame = requestAnimationFrame(draw);
+      if (now-last < 32) return;
+      const dt = Math.min(0.08,(now-last)/1000);
+      last = now;
+      const w = innerWidth, h = innerHeight;
+      if (!w || !h) return;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      ctx.clearRect(0,0,w,h);
+      ctx.fillStyle = '#fff';
+      ctx.strokeStyle = 'rgba(104,163,201,0.38)';
+      for (const f of flakes) {
+        f.y += dt*(12+f.size*12)/h;
+        if (f.y > 1.01) { f.y = -0.01; f.x = Math.random(); }
+        const drift = Math.sin(now/1900+f.phase)*17;
+        ctx.globalAlpha = 0.32+f.size*0.18;
+        ctx.beginPath();
+        ctx.arc(f.x*w+drift,f.y*h,f.size,0,Math.PI*2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    frame = requestAnimationFrame(draw);
+  }
+  async function update() {
+    clearTimeout(timer);
+    controller?.abort();
+    if (document.hidden || reduced.matches) return clearSnow();
+    const current = controller = new AbortController();
+    const timeout = setTimeout(()=>current.abort(),7000);
+    let enabled = false;
+    try {
+      const response = await fetch('/api/holiday-snow',{signal:current.signal});
+      enabled = response.ok && (await response.json()).enabled === true;
+    } catch { /* Stay clear when offline. */ }
+    finally { clearTimeout(timeout); }
+    if (current !== controller || document.hidden || reduced.matches) return;
+    if (enabled) showSnow();
+    else clearSnow();
+    timer = setTimeout(update, 15*60000);
+  }
+  document.addEventListener('visibilitychange', update);
+  reduced.addEventListener('change', update);
+  window.addEventListener('load', update, {once:true});
+})();
