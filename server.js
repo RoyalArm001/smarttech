@@ -1924,6 +1924,7 @@ app.get("/api/status", publicApiLimiter, (request, response) => {
   const emailReady = smtpConfigured() || !!defaultResendApiKey;
   jsonResponse(response, 200, {
     runtime: typeof PhusionPassenger !== 'undefined' ? "passenger" : "node",
+    version: 'v' + require('./package.json').version,
     environment: process.env.NODE_ENV || 'development',
     cmsApi: cmsPanelApiPaused ? "paused" : "active",
     adminPanel: appMode.isAdminEnabled() ? "enabled" : "disabled",

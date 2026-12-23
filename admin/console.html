@@ -1,17 +1,23 @@
 <!doctype html>
 <html lang="hy"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Smart Tech · Կառավարում</title><link rel="stylesheet" href="/panel.css"><script defer src="/console.js"></script></head>
-<body><main class="mysql-panel">
+<body class="admin-body"><main class="mysql-panel">
 <h1>Smart Tech · Կառավարում</h1>
 <p role="status" id="notice"></p>
-<form id="login"><input name="email" type="email" placeholder="Էլ․ հասցե" required>
-<input name="password" type="password" placeholder="Գաղտնաբառ" required minlength="14">
-<button>Մուտք</button></form>
+
 <div id="workspace" hidden>
 <button id="logout">Ելք բոլոր սարքերից</button>
 <section id="editor" hidden><h2>Կայքի բովանդակություն</h2>
-<input id="photo" type="file" accept="image/png,image/jpeg,image/webp"><button id="upload">?????????</button>
+<input id="photo" type="file" accept="image/png,image/jpeg,image/webp"><button id="upload">Վերբեռնել</button>
 <p id="url"></p>
+<form id="album"><input name="title" placeholder="Նկարի վերնագիր" maxlength="90" required>
+<button>Ավելացնել ալբոմում</button></form>
+<details><summary>Նոր հոդված</summary>
+<form id="post">
+<label>Հասցե /blog/<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="120" placeholder="new-project"></label>
+<label><input type="checkbox" name="cover"> Օգտագործել վերբեռնված նկարը</label>
+<div id="languages"></div><button>Հրապարակել հոդվածը</button>
+</form></details><hr>
 <select id="collection" aria-label="Բաժին"></select>
 <button id="load">Բացել</button>
 <p>Խմբագրեք JSON տվյալները՝ պահպանելով ID-ները և լեզուների բանալիները։ Պատկերների համար օգտագործեք HTTPS հղումներ։</p>
@@ -22,5 +28,5 @@
 <form id="access"><input name="email" required type="email" placeholder="Էլ․ հասցե">
 <select name="privilege"><option>editor</option><option>support</option><option>disabled</option></select>
 <input type="password" name="password" minlength="14" placeholder="Նոր գաղտնաբառ">
-<button>Պահպանել</button></form><h2>????? ?????????</h2><div id="members"></div></section>
+<button>Պահպանել</button></form><h2>Կայքի օգտատերեր</h2><div id="members"></div></section>
 </div></main></body></html>

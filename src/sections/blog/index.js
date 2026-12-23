@@ -9,6 +9,11 @@
     return Object.assign({ title: article.titleHy, description: article.descriptionHy }, article, article.translations && article.translations[site.i18n.language]);
   }
 
+  function cover(article) {
+    if (!/^\/media\/[a-f0-9-]{36}\.webp$/.test(article.cover || '')) return '';
+    return '<img loading="lazy" alt="" style="display:block;width:100%;height:auto;border-radius:12px" src="'+article.cover+'">';
+  }
+
   function blogUrl(slug) {
     return "/blog" + (slug ? "/" + encodeURIComponent(slug) : "") + "?lang=" + site.i18n.language;
   }
@@ -25,6 +30,7 @@
       var url = blogUrl(article.slug);
       return '' +
         '<article class="seo-blog-card reveal">' +
+          cover(article) +
           '<h2><a href="' + e(url) + '">' + e(article.title.split("|")[0].trim()) + "</a></h2>" +
           '<p>' + e(article.description) + "</p>" +
           '<a class="text-link" href="' + e(url) + '">' + e(text.readMore) + '</a>' +
@@ -67,8 +73,8 @@
     var sections = (article.sections || []).map(function (section) {
       return '' +
         '<article class="seo-article-block reveal">' +
-          '<h2>' + e(section.heading) + "</h2>" +
-          '<p>' + e(section.body) + "</p>" +
+          (section.heading ? '<h2>' + e(section.heading) + "</h2>" : "") +
+          '<p style="white-space:pre-line">' + e(section.body) + "</p>" +
         "</article>";
     }).join("");
 
@@ -89,6 +95,7 @@
       }) +
       '<section class="section seo-article-section">' +
         '<div class="container seo-article-layout">' +
+          cover(article) +
           sections +
           (faq ? '<section class="seo-article-faq reveal"><h2>' + e(text.faq) + '</h2>' + faq + "</section>" : "") +
           '<div class="seo-article-cta reveal">' +

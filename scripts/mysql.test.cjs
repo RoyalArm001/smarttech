@@ -43,6 +43,11 @@ async function fixture(t) {
 }
 test('staff runtime denies anonymous, forged cookies and cross-origin requests',async t=>{
   const call=await fixture(t);
+  const page=await call('/');
+  assert.ok(page.url.endsWith('/login'));
+  const html=await page.text();
+  assert.ok(html.includes('data-account="staff"') && !html.includes('id="workspace"'));
+  assert.equal((await call('/src/sections/profile/sign-in.js')).status,200);
   assert.equal((await call('/inbox')).status,401);
   assert.equal((await call('/staff','GET',undefined,{cookie:'__Host-staff=bad.bad'})).status,401);
   assert.equal((await call('/login','POST',{},{origin:'https://other.example'})).status,403);
@@ -54,6 +59,7 @@ test('empty local database migration, authentication, publication, role revocati
     assert.equal(process.env.DB_HOST,'127.0.0.1');
     t.after(store.close);
     assert.equal((await store.db().query('SHOW TABLES'))[0].length,0);
+    await run('check');
     await run('migrate');
     await run('migrate');
     await run('import');
@@ -67,6 +73,7 @@ test('empty local database migration, authentication, publication, role revocati
     assert.equal(login.status,204);
     assert.match(login.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Strict/);
     assert.equal((await owner('/session')).status,200);
+    assert.ok((await (await owner('/')).text()).includes('id="workspace"'));
     const editor={email:'editor@example.test',password,privilege:'editor'};
     assert.equal((await owner('/staff','PUT',editor,{'x-csrf-token':'bad'})).status,403);
     assert.equal((await owner('/staff','PUT',editor)).status,204);
@@ -101,10 +108,17 @@ test('empty local database migration, authentication, publication, role revocati
       assert.equal((await get(image)).headers.get('content-type'),'image/webp');
       assert.equal((await (await get('/api/content')).json()).collections.company.name,doc.body.name);
       assert.equal((await get('/admin')).status,404);
+      const photos=await (await user('/documents/photos')).json();
+      photos.body.push({id:crypto.randomUUID(),image,title:'Sample',section:'projects'});
+      assert.equal((await user('/documents/photos','PUT',photos)).status,204);
+      assert.equal((await (await get('/api/album')).json()).photos[0].image,image);
+      assert.ok((await (await get('/login')).text()).includes('data-account="public"'));
+      assert.equal((await (await get('/api/status')).json()).version,'v'+require('../package.json').version);
       const posts=await (await user('/documents/seoArticles')).json();
-      posts.body.push({...posts.body[0],slug:'new-post',titleHy:'New post'});
+      posts.body.push({...posts.body[0],slug:'new-post',titleHy:'New post',cover:image});
       assert.equal((await user('/documents/seoArticles','PUT',posts)).status,204);
-      assert.ok((await (await get('/blog/new-post')).text()).includes('New post'));
+      const article=await (await get('/blog/new-post')).text();
+      assert.ok(article.includes('New post') && article.includes(image));
       assert.ok((await (await get('/sitemap.xml')).text()).includes('/blog/new-post'));
       const seo=await (await user('/documents/seo')).json();
       await (await get('/')).text();
