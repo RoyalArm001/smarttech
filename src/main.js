@@ -5522,6 +5522,14 @@
 
 // Decorative snow is independent of CMS, navigation and page rendering.
 (function () {
+  const root = document.documentElement;
+  if (root.dataset.holidayEffects) return;
+  root.dataset.holidayEffects = 'ready';
+  function setSeason() {
+    const month = new Date(Date.now() + 4 * 3600000).getUTCMonth();
+    root.classList.toggle('holiday-season', month === 11 || month === 0);
+  }
+  setSeason();
   if (location.protocol === 'file:') return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let canvas, frame, timer, controller;
@@ -5538,7 +5546,7 @@
       credit.id = 'snow-credit';
       credit.style.cssText = 'display:block;text-align:center;padding:6px;font-size:11px';
       credit.innerHTML = '❄ <a href="https://www.met.no/en">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>';
-      footer.after(credit);
+      footer.before(credit);
     }
     if (canvas) return;
     canvas = document.createElement('canvas');
@@ -5547,7 +5555,7 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return clearSnow();
     document.body.append(canvas);
-    const flakes = Array.from({length:innerWidth < 720 ? 32 : 86}, () => ({
+    const flakes = Array.from({length:innerWidth < 720 ? 26 : 68}, () => ({
       x: Math.random(), y: Math.random(), size: 0.8 + Math.random()*2.3,
       phase: Math.random()*Math.PI*2
     }));
@@ -5570,7 +5578,7 @@
         f.y += dt*(12+f.size*12)/h;
         if (f.y > 1.01) { f.y = -0.01; f.x = Math.random(); }
         const drift = Math.sin(now/1900+f.phase)*17;
-        ctx.globalAlpha = 0.32+f.size*0.18;
+        ctx.globalAlpha = 0.22+f.size*0.15;
         ctx.beginPath();
         ctx.arc(f.x*w+drift,f.y*h,f.size,0,Math.PI*2);
         ctx.fill();
@@ -5580,6 +5588,7 @@
     frame = requestAnimationFrame(draw);
   }
   async function update() {
+    setSeason();
     clearTimeout(timer);
     controller?.abort();
     if (document.hidden || reduced.matches) return clearSnow();

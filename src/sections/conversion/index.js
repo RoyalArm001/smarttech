@@ -182,7 +182,6 @@
         ],
         links: [
           { href: "/developers", label: "Կառուցապատողների համար" },
-          { href: "/calculator", label: "Տեսահսկման հաշվիչ" },
           { href: "/maintenance", label: "Սպասարկման փաթեթներ" }
         ]
       },
@@ -197,7 +196,6 @@
         ],
         links: [
           { href: "/developers", label: "Для застройщиков и банков" },
-          { href: "/calculator", label: "Калькулятор CCTV" },
           { href: "/maintenance", label: "Сервисное обслуживание" }
         ]
       },
@@ -212,7 +210,6 @@
         ],
         links: [
           { href: "/developers", label: "For Developers & Banks" },
-          { href: "/calculator", label: "CCTV Calculator" },
           { href: "/maintenance", label: "Maintenance Plans" }
         ]
       }

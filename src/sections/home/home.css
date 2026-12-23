@@ -3469,7 +3469,6 @@ body.is-home-page .hero-title { font-size: clamp(2.25rem, 4.2vw, 3.75rem); line-
 body.is-home-page .hero-kicker { padding-top: 14px; margin-bottom: 14px; font-size: 0.875rem; }
 body.is-home-page .hero-lead { margin: 18px 0 22px; font-size: 1rem; line-height: 1.6; }
 body.is-home-page .hero-panel { width: 300px; max-width: 100%; padding: 18px; transform: none; }
-body.is-home-page .hero-panel strong { font-size: 1.125rem; }
 
 body.is-home-page #site-main > .section { padding: 44px 0; }
 body.is-home-page .home-overview > .container { width: min(100% - 32px, var(--container)); }
