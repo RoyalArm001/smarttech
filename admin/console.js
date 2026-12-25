@@ -6,6 +6,7 @@ async function api(path,method='GET',data) {
     method, headers:{'Content-Type':'application/json','X-CSRF-Token':session?.csrf || ''},
     body:JSON.stringify(data)
   });
+  if (response.status===401) location.replace('/login');
   if (!response.ok) throw Error(response.status === 409 ? 'Տվյալները փոխվել են։ Պահեք ձեր պատճենը և վերաբացեք բաժինը։' : 'Սխալ '+response.status);
   return response.status===204 ? null : response.json();
 }
@@ -37,7 +38,7 @@ async function staff() {
   el('members').replaceChildren();
   for (const member of await api('members')) {
     const button=document.createElement('button');
-    button.textContent=(member.username || member.id)+(member.blocked?' ? ??????????????':' ? ???????????');
+    button.textContent=(member.username || member.id)+(member.blocked?' · Ապաարգելափակել':' · Արգելափակել');
     bind(button,async()=>{
       await api('members/'+member.id,'PUT',{blocked:!member.blocked});
       await staff();
@@ -47,7 +48,7 @@ async function staff() {
   el('accounts').textContent=JSON.stringify(await api('staff'),null,2); }
 async function start() {
   session=await api('session');
-  el('login').hidden=true;
+
   el('workspace').hidden=false;
   if (session.role!=='support') {
     el('editor').hidden=false;
@@ -56,11 +57,7 @@ async function start() {
   if (session.role==='owner') { el('staff').hidden=false; await staff(); }
   if (session.role!=='editor') { el('inbox').hidden=false; await inbox(); }
 }
-bind(el('login'),async()=>{
-  await api('login','POST',Object.fromEntries(new FormData(el('login'))));
-  el('login').reset();
-  await start();
-},'submit');
+
 bind(el('logout'),async()=>{await api('logout','POST',{}); location.reload();});
 bind(el('collection'),()=>{el('publish').disabled=true;},'change');
 bind(el('load'),async()=>{
@@ -71,12 +68,15 @@ bind(el('load'),async()=>{
   revision=doc.revision;
   el('publish').disabled=false;
 });
+let uploaded='';
+el('photo').onchange=()=>{ uploaded=''; el('url').textContent=''; };
 bind(el('upload'),async()=>{
   const file=el('photo').files[0];
   if (!file) return;
   const result=await fetch('/media',{method:'POST',headers:{'X-CSRF-Token':session.csrf},body:file});
-  if (!result.ok) throw Error('??????????? ????????');
-  el('url').textContent='???????? ?????? ???????????? ???????? '+(await result.json()).url;
+  if (!result.ok) throw Error('Նկարը չի վերբեռնվել։');
+  uploaded=(await result.json()).url;
+  el('url').textContent=uploaded;
 });
 bind(el('publish'),async()=>{
   if (!confirm('Հրապարակե՞լ փոփոխությունները կայքում։')) return;
@@ -91,4 +91,64 @@ bind(el('access'),async()=>{
   el('access').reset();
   await staff();
 },'submit');
-start().catch(()=>{el('login').hidden=false;});
+const languages = {hy:'Հայերեն',ru:'Русский',en:'English'};
+for (const [lang,title] of Object.entries(languages)) {
+  const group=document.createElement('fieldset');
+  const legend=document.createElement('legend');
+  legend.textContent=title;
+  group.append(legend);
+  for (const [field,label] of Object.entries({title:'Վերնագիր',description:'Ամփոփում',body:'Տեքստ'})) {
+    const input=document.createElement(field==='body'?'textarea':'input');
+    input.name=lang+'-'+field;
+    input.placeholder=label;
+    input.required=true;
+    input.maxLength=field==='body'?30000:500;
+    input.lang=lang;
+    group.append(input);
+  }
+  el('languages').append(group);
+}
+
+async function appendDocument(name,record,form) {
+  const button=form.querySelector('button');
+  if (button.disabled || !confirm('Հրապարակե՞լ կայքում։')) return;
+  button.disabled=true;
+  try {
+    const doc=await api('documents/'+name);
+    if (doc.body.some(item=>record.slug ? item.slug===record.slug : item.image===record.image)) {
+      throw Error('Այդ հասցեն արդեն օգտագործված է։');
+    }
+    doc.body.unshift(record);
+    await api('documents/'+name,'PUT',doc);
+    form.reset();
+    el('notice').textContent=record.slug ? 'Հրապարակված է /blog/'+record.slug : 'Նկարն ավելացվել է ալբոմում։';
+  } finally { button.disabled=false; }
+}
+bind(el('album'),async()=>{
+  if (!uploaded) throw Error('Նախ վերբեռնեք նկարը։');
+  const title=el('album').elements.title.value.trim();
+  await appendDocument('photos',{id:crypto.randomUUID(),image:uploaded,title,caption:title,
+    section:'projects',createdAt:new Date().toISOString()},el('album'));
+},'submit');
+bind(el('post'),async()=>{
+  const fields=new FormData(el('post'));
+  function read(key) {
+    const value=fields.get(key).trim();
+    if (!value) throw Error('Լրացրեք բոլոր դաշտերը։');
+    return value;
+  }
+  function article(lang) {
+    return {title:read(lang+'-title'),description:read(lang+'-description'),
+      sections:[{heading:'',body:read(lang+'-body')}],faq:[]};
+  }
+  const hy=article('hy'), en=article('en'), ru=article('ru');
+  const post={slug:read('slug'),titleHy:hy.title,titleEn:en.title,descriptionHy:hy.description,
+    excerpt:hy.description,sections:hy.sections,faq:[],translations:{en,ru},published:new Date().toISOString().slice(0,10)};
+  if (fields.has('cover')) {
+    if (!uploaded) throw Error('Նախ վերբեռնեք նկարը։');
+    post.cover=uploaded;
+    post.ogImage='https://smarttechllc.am'+uploaded;
+  }
+  await appendDocument('seoArticles',post,el('post'));
+},'submit');
+start().catch(err=>{el('notice').textContent=err.message;});

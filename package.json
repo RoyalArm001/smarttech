@@ -1,9 +1,12 @@
 {
   "name": "smarttech-site",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "commonjs",
   "scripts": {
+    "release:check": "node scripts/update-release.cjs",
+    "release:update": "node scripts/update-release.cjs --apply",
+    "test:release": "node --test scripts/update-release.test.cjs",
     "env:prepare": "node scripts/prepare-env.cjs",
     "db": "node scripts/mysql.cjs",
     "test:mysql": "node --test scripts/mysql.test.cjs",

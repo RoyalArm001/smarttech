@@ -14,3 +14,15 @@ Keep the existing release and its environment intact. Back up MySQL, PostgreSQL,
 7. Roll back by disabling staff access, capturing new inbox rows and audit history, switching Passenger to the previous application root and environment, restarting and purging HTML caches. For content-only fallback set PUBLIC_CONTENT_SOURCE=repository and restart. This also switches lead storage back to the previous integration. Keep all MySQL tables for reconciliation. Restore a previous document by reviewing st_audit.previous_body and publishing it through the editor with the latest revision.
 
 Public accounts, profile edits, avatars, existing storage URLs and password authentication still require Supabase. The isolated console edits JSON collections, including new articles with unique lowercase slugs, existing publication slugs and localized SEO title and description. Media accepts hosted links or JPEG, PNG and WebP uploads converted to WebP. Paste the returned path into the desired document. Existing Storage files and public account passwords remain in Supabase.
+
+## Versioned cPanel updates
+
+The public /login uses existing Supabase accounts. The separate HTTPS staff host serves /login backed by st_staff. Set STAFF_ORIGIN to that host's exact origin. Use npm run db -- check for a read-only connection check, then npm run db -- verify to check required content. Only enable PUBLIC_CONTENT_SOURCE=mysql after verifying the reviewed import. Restart Passenger after changing .env. The staff editor can upload an image, publish it in the album and optionally attach it to a three-language post. Uploads are public by URL immediately. Changes to content need no Git command.
+
+Use a clean Git checkout on main with read access to origin. After testing, maintainers tag a main commit with v followed by the package version (for example v1.1.0). Do not move published tags. Verify release metadata at /api/status. Run npm run release:check to fetch metadata and preview the next tag. It will not modify the working tree. Run npm run release:update only when ready to fast-forward and request a Passenger restart. The updater ignores prereleases and untagged commits, and stops on local modifications, package lock dependency changes or SQL changes. Review those manually in staging. It never installs packages, imports data or runs migrations.
+
+Optional cPanel Cron Jobs command, every 15 minutes, after the initial manual release and staging verification:
+
+`/bin/bash -c 'source "$HOME/nodevenv/repositories/smarttech/22/bin/activate" && cd "$HOME/repositories/smarttech" && flock -n "$HOME/.smarttech-update.lock" node scripts/update-release.cjs --apply'`
+
+The cron job requires flock, non-interactive Git read access, and the Passenger application root to be this checkout. Deploy the separate staff copy from the same tag. Disable cron before rollback and restore the previous release and configuration.

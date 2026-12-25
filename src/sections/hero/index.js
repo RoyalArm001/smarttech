@@ -55,7 +55,8 @@
       return '<li style="--delay:' + index + '">' + e(item) + "</li>";
     }).join("");
 
-    var heroImage = company.heroImages[0];
+    var heroImage = company.heroImages && company.heroImages[0];
+    if (!heroImage || heroImage === '/img/smart-tech.png') heroImage = '/img/services/cabling_installation.jpg';
     var heroImgAttrs = site.utils.imageLoadingAttrs({
       fetchpriority: "high",
       decoding: "async",
@@ -74,13 +75,11 @@
               '<p class="hero-lead" data-i18n-key="hero.lead">' + e(site.i18n.get("hero.lead")) + '</p>' +
               '<div class="button-row">' +
                 '<a class="button button-primary" href="' + e(site.utils.pageUrl("request")) + '">' + e(heroActionCopy.primary) + '</a>' +
-                '<a class="button button-whatsapp" href="https://wa.me/37477424643" target="_blank" rel="noopener noreferrer" data-track-goal="whatsapp_click">WhatsApp</a>' +
                 '<a class="button button-light" href="' + e(site.utils.pageUrl("calculator")) + '">' + e(language === "ru" ? "Калькулятор CCTV" : (language === "en" ? "CCTV Calculator" : "Տեսահսկման հաշվիչ")) + '</a>' +
               '</div>' +
             '</div>' +
             '<div class="hero-panel reveal">' +
               '<span>' + e(heroActionCopy.panelEyebrow) + '</span>' +
-              '<strong class="notranslate" translate="no" lang="en" data-no-translate="brand">' + e(company.name) + '</strong>' +
               '<ul class="hero-panel-list">' + panelPoints + '</ul>' +
             '</div>' +
           '</div>' +

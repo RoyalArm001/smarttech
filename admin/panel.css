@@ -434,3 +434,9 @@
 .mysql-panel button:disabled { opacity: .5; }
 .mysql-panel textarea { display: block; width: 100%; font: 14px/1.5 monospace; }
 .mysql-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mysql-panel details { margin: 1.5rem 0; }
+.mysql-panel summary { cursor: pointer; font-weight: bold; color: var(--admin-teal-dark); }
+.mysql-panel fieldset { min-width: 0; margin: 1rem 0; border: 1px solid var(--admin-line); border-radius: 12px; }
+.mysql-panel fieldset input { width: 100%; }
+.mysql-panel fieldset textarea { min-height: 120px; font-family: inherit; }
+.mysql-panel #notice:not(:empty) { position: sticky; top: 0; background: var(--admin-nav); color: white; padding: 12px; z-index: 2; }

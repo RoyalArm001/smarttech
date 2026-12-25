@@ -17,6 +17,7 @@
   object-fit: cover;
   object-position: center;
   pointer-events: none;
+  opacity: 0.43;
 }
 
 .hero-overlay {
@@ -124,24 +125,18 @@
 }
 
 .hero-panel span {
+  margin-bottom: 16px;
   color: #42565c;
   font-size: 0.84rem;
   font-weight: 800;
   text-transform: uppercase;
 }
 
-.hero-panel strong {
-  display: block;
-  margin: 8px 0 12px;
-  color: #102025;
-  font-size: 1.35rem;
-}
-
 .hero-panel-list {
   display: grid;
   gap: 6px;
   padding: 0;
-  margin: 0 0 12px;
+  margin: 0;
   list-style: none;
 }
 
@@ -258,9 +253,6 @@
     padding: 16px 16px 16px 12px;
   }
 
-  .hero-panel strong {
-    font-size: 1.1rem;
-  }
 }
 
 .hero::before,
@@ -305,6 +297,7 @@
 .hero-overlay {
   position: relative;
   z-index: 1;
+  background: linear-gradient(95deg, rgba(5, 20, 26, .85), rgba(7, 32, 40, .44) 54%, rgba(8, 34, 40, .25));
 }
 
 .hero-copy {
@@ -374,11 +367,6 @@ body.ui-theme-dark .hero-panel {
 [data-theme="dark"] .hero-panel span,
 body.ui-theme-dark .hero-panel span {
   color: #52cdbf;
-}
-
-[data-theme="dark"] .hero-panel strong,
-body.ui-theme-dark .hero-panel strong {
-  color: #ffffff;
 }
 
 [data-theme="dark"] .hero-panel-list li,

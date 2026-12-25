@@ -1920,10 +1920,16 @@ app.get("/api/content", publicApiLimiter, async (request, response) => {
   jsonResponse(response, 200, supabaseData || publicCmsPayload());
 });
 
+const snowCheck = require('./lib/yerevan-snow').createSnowCheck();
+app.get('/api/holiday-snow', async (request, response) => {
+  response.set('Cache-Control','public, max-age=300').json({enabled:await snowCheck()});
+});
+
 app.get("/api/status", publicApiLimiter, (request, response) => {
   const emailReady = smtpConfigured() || !!defaultResendApiKey;
   jsonResponse(response, 200, {
     runtime: typeof PhusionPassenger !== 'undefined' ? "passenger" : "node",
+    version: 'v' + require('./package.json').version,
     environment: process.env.NODE_ENV || 'development',
     cmsApi: cmsPanelApiPaused ? "paused" : "active",
     adminPanel: appMode.isAdminEnabled() ? "enabled" : "disabled",

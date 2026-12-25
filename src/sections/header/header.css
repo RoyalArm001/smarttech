@@ -129,6 +129,40 @@ body.ui-theme-dark .brand img {
   max-width: none;
 }
 
+/* Place the cap over the first letter without changing the navigation layout. */
+html.holiday-season .site-header .brand {
+  flex-shrink: 0;
+  margin-left: 6px;
+  padding-inline: 17px 13px !important;
+  overflow: visible;
+}
+
+html.holiday-season .site-header .brand::before,
+html.holiday-season .site-header .brand::after {
+  position: absolute;
+  pointer-events: none;
+  content: "";
+  z-index: 1;
+}
+
+html.holiday-season .site-header .brand::before {
+  width: 36px;
+  height: 27px;
+  left: -6px;
+  top: calc(50% - 28px);
+  background: url("/src/assets/brand/holiday-hat.svg") center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px #07192355);
+}
+
+html.holiday-season .site-header .brand::after {
+  width: 55%;
+  right: 6%;
+  top: -6px;
+  height: 11px;
+  background: url("/src/assets/brand/snow-trim.svg") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 1px 1px #184b642f);
+}
+
 .nav-panel {
   display: flex;
   justify-content: center;

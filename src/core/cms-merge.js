@@ -138,6 +138,7 @@
 
       var collections = payload.collections;
       if (payload.source === "mysql") {
+        if (Array.isArray(collections.photos)) site.content.adminAlbumPhotos = collections.photos.slice();
         ["services","team","projects"].forEach(function (key) {
           if (Array.isArray(collections[key])) site.content[key] = collections[key].slice();
         });

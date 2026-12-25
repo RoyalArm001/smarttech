@@ -24,6 +24,14 @@ async function migrate() {
   } finally { conn.destroy(); }
 }
 async function run(command, file) {
+  if (command === 'check') {
+    const missing = ['DB_NAME','DB_USER','DB_PASSWORD'].filter(key=>!process.env[key]);
+    if (missing.length) throw Error('Missing settings: '+missing.join(', '));
+    const [[row]] = await s.db().query('SELECT 1 AS connected');
+    s.check(row.connected === 1);
+    console.log('MySQL connected. Public MySQL mode: '+(process.env.PUBLIC_CONTENT_SOURCE==='mysql'?'on':'off'));
+    return;
+  }
   if (command === 'export-public') {
     const data = await require('../server').exportPublicData();
     s.check(data?.collections?.projects?.length && data.collections.team?.length);
