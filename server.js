@@ -116,6 +116,17 @@ loadEnvFile(path.resolve(rootDir, ".env.local"));
 const mysqlMode = process.env.PUBLIC_CONTENT_SOURCE === 'mysql';
 const mysqlStore = require('./lib/mysql-store');
 const app = express();
+// Both virtual hosts share one Passenger listener. Never dispatch on forwarded headers.
+const staffOrigin = 'https://sysadmin.smarttechllc.am';
+const staffHost = new URL(staffOrigin).hostname;
+const staffRouter = process.env.STAFF_ORIGIN === staffOrigin && process.env.SESSION_SECRET?.length >= 32
+  ? require('./lib/staff-app')(staffOrigin, process.env.SESSION_SECRET) : null;
+app.use((req, res, next) => {
+  const host = (req.headers.host || '').toLowerCase();
+  if (host !== staffHost && host !== staffHost + ':443') return next();
+  if (!staffRouter) return res.status(503).set('Cache-Control','no-store').end();
+  return staffRouter(req, res);
+});
 app.use(require('./lib/disabled-admin'));
 app.use(httpCompression.expressCompressionMiddleware);
 app.use(require('./lib/hosting-routes')(() => require('./lib/storage-url').storageBase(runtimeSupabaseConfig().url)));

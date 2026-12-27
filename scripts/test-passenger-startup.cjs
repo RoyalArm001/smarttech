@@ -8,6 +8,8 @@ test('server.js starts once when loaded by a simulated Passenger loader', async 
   assert.ok(!fs.existsSync(path.resolve(__dirname,'../.env')) && !fs.existsSync(path.resolve(__dirname,'../.env.local')));
   for (const key of Object.keys(process.env)) if (/SUPABASE|POSTGRES|OPENAI|GEMINI|SMTP|RESEND/.test(key)) delete process.env[key];
   let calls=0, configuration;
+  process.env.STAFF_ORIGIN='https://sysadmin.smarttechllc.am';
+  process.env.SESSION_SECRET=require('node:crypto').randomBytes(32).toString('hex');
   global.PhusionPassenger = { configure(value) { configuration=value; } };
   const original = http.Server.prototype.listen;
   http.Server.prototype.listen = function (target, ...args) {
@@ -23,6 +25,20 @@ test('server.js starts once when loaded by a simulated Passenger loader', async 
     assert.equal(require('../new-start'),server); assert.equal(calls,1);
     const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/status');
     assert.equal((await response.json()).runtime,'passenger');
+    const get=(host,route,headers={})=>new Promise((resolve,reject)=>{
+      http.get({hostname:'127.0.0.1',port:server.address().port,path:route,headers:{host,...headers}},res=>{
+        let body='';
+        res.on('data',chunk=>body+=chunk);
+        res.on('end',()=>resolve({status:res.statusCode,location:res.headers.location,body}));
+      }).on('error',reject);
+    });
+    const staff='sysadmin.smarttechllc.am', web='smarttechllc.am';
+    assert.equal((await get(staff,'/')).location,'/login');
+    assert.match((await get(staff,'/login')).body,/data-account="staff"/);
+    assert.equal((await get(staff,'/inbox')).status,401);
+    assert.match((await get(web,'/login',{'x-forwarded-host':staff})).body,/data-account="public"/);
+    assert.equal((await get(web,'/api/admin')).status,404);
+    assert.equal(calls,1);
   } finally {
     http.Server.prototype.listen=original; delete global.PhusionPassenger;
     if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

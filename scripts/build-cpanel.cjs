@@ -54,7 +54,7 @@ const env = ['# Fill only in cPanel environment settings or a private .env.','NO
 fs.writeFileSync(path.join(output,'.env.example'),env.map(line=>({ 'STAFF_ORIGIN=':'STAFF_ORIGIN=https://sysadmin.smarttechllc.am','DB_HOST=':'DB_HOST=localhost','DB_PORT=':'DB_PORT=3306','DB_NAME=':'DB_NAME=mdvovqwqjkwglcdq_SmartTech','PUBLIC_CONTENT_SOURCE=':'PUBLIC_CONTENT_SOURCE=mysql' })[line] || line).join('\n')+'\n');
 fs.copyFileSync(path.join(root,'MYSQL.md'),path.join(output,'README.md'));
 fs.writeFileSync(path.join(output,'deployment-manifest.json'),JSON.stringify({
-  generatedAt:new Date().toISOString(), node:'22.x', startup:'new-start.js', adminEnabled:false, isolatedAdminStartup:'admin/server.js',
+  generatedAt:new Date().toISOString(), node:'22.x', startup:'new-start.js', staffHost:'sysadmin.smarttechllc.am',
   backend:'Express', database:'MySQL + Supabase Auth/Storage', databaseExportIncluded:false,
   warning:'Local validation only; configure MySQL and Supabase credentials and verify cPanel before cutover.', files:copied
 },null,2)+'\n');
