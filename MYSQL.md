@@ -1,5 +1,7 @@
 # MySQL rollout on cPanel
 
+Create sysadmin.smarttechllc.am in cPanel Domains with a separate document root. Point its DNS at the hosting server and enable AutoSSL. Use a separate Node.js 22 app at the root of that hostname with startup file admin/server.js, STAFF_ORIGIN=https://sysadmin.smarttechllc.am and a private SESSION_SECRET. Keep the public app on new-start.js. The proxy must preserve the Host header. Run `npm run check:admin` from the staff application root with its DB settings to check the public HTTPS pages and compare published content against MySQL without writing. Test an actual staff sign-in separately.
+
 For an existing installation, back up the private .env outside the web root and run `npm run env:prepare` in the application root. This removes old POSTGRES_* and SUPABASE_JWT_SECRET entries, preserves populated MySQL settings, generates a missing SESSION_SECRET and defaults new installations to repository mode. Set DB_USER and DB_PASSWORD in the private file. Quote passwords containing #. Both npm run db and admin/server.js load the root .env. Environment variables supplied by Passenger take precedence. Switch PUBLIC_CONTENT_SOURCE to mysql only after import and verification.
 
 This guide supersedes the public-only configuration in CPANEL.md for MySQL mode.

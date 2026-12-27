@@ -9,6 +9,7 @@
     "test:release": "node --test scripts/update-release.test.cjs",
     "env:prepare": "node scripts/prepare-env.cjs",
     "db": "node scripts/mysql.cjs",
+    "check:admin": "node scripts/check-admin.cjs",
     "test:mysql": "node --test scripts/mysql.test.cjs",
     "start": "node new-start.js",
     "dev": "node tools/start-local.js",

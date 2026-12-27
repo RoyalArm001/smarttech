@@ -32,6 +32,7 @@ test('public-only Express app, redirects, caching and protected routes', { timeo
     for (const route of ['/','/login','/profile','/api/status','/api/content','/api/auth/session']) {
       const response = await fetch(base + route, { redirect: 'manual' });
       assert.equal(response.status, 200, route);
+      if (route === '/') assert.doesNotMatch(await response.text(), /profile-page-link|href=["'](?:\/login|\/admin|https:\/\/sysadmin\.)/i);
       if (['/login','/profile'].includes(route)) assert.ok(!(await response.text()).includes('/api/admin'));
     }
     const privateProfile = await fetch(base + '/api/profile');

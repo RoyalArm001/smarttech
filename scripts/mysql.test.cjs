@@ -5,8 +5,21 @@ const crypto = require('node:crypto');
 const store = require('../lib/mysql-store');
 const staffApp = require('../lib/staff-app');
 const run = require('./mysql.cjs');
-const origin = 'https://staff.example.test';
+const origin = 'https://127.0.0.1';
 const secret = crypto.randomBytes(32).toString('hex');
+
+test('admin diagnostics identify mismatched publications without writing',async()=>{
+  const check=require('./check-admin.cjs');
+  const docs={source:'mysql',updatedAt:'1',collections:{photos:[]}};
+  const get=async url=>{
+    const u=new URL(url);
+    if (u.pathname==='/login') return new Response('<body data-account="staff">');
+    if (u.hostname.startsWith('sysadmin.')) return new Response(null,{status:302,headers:{location:'/login'}});
+    return u.pathname==='/' ? new Response('Smart Tech') : Response.json(docs);
+  };
+  assert.ok((await check(get,async()=>docs)).every(c=>c.ok));
+  assert.equal((await check(get,async()=>({...docs,updatedAt:'2'}))).at(-1).ok,false);
+});
 
 test('seed, localized SEO, invalid publication data and password hashing',async()=>{
   const docs=store.seed();
@@ -42,6 +55,10 @@ async function fixture(t) {
   };
 }
 test('staff runtime denies anonymous, forged cookies and cross-origin requests',async t=>{
+  const isolated=staffApp('https://sysadmin.smarttechllc.am',secret).listen(0,'127.0.0.1');
+  await new Promise(resolve=>isolated.once('listening',resolve));
+  t.after(()=>isolated.close());
+  assert.equal((await fetch('http://127.0.0.1:'+isolated.address().port+'/login')).status,404);
   const call=await fixture(t);
   const page=await call('/');
   assert.ok(page.url.endsWith('/login'));

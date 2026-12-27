@@ -253,7 +253,7 @@
           '<button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="main-menu-panel">' +
             '<span></span><span></span><span></span>' +
           '</button>' +
-          profilePageLink +
+          (page === "home" ? "" : profilePageLink) +
           chatPageLink +
           headerLanguageSwitcher +
           themeToggle +
