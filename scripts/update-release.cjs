@@ -3,9 +3,12 @@
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs');
 const path=require('node:path');
-const root=path.resolve(__dirname,'..');
+// A standalone cPanel copy can bootstrap a checkout that predates the updater.
+const standalone=require.main===module && process.argv[3]==='--from-cwd';
+const root=standalone ? process.cwd() : path.resolve(__dirname,'..');
 const git=(...args)=>execFileSync('git',args,{
-  cwd:root, encoding:'utf8', timeout:90000, env:{...process.env,GIT_TERMINAL_PROMPT:'0'},
+  cwd:root, encoding:'utf8', timeout:90000, maxBuffer:16*1024*1024,
+  env:{...process.env,GIT_TERMINAL_PROMPT:'0',GCM_INTERACTIVE:'never'},
   stdio:['ignore','pipe','pipe']
 }).trim();
 function requireCondition(ok,reason) {
@@ -16,38 +19,91 @@ function compatible(current,next) {
   const normalize=lock=>({...ignoreVersion(lock),packages:{...lock.packages,'':ignoreVersion(lock.packages[''])}});
   return JSON.stringify(normalize(current))===JSON.stringify(normalize(next));
 }
-function update(apply) {
+const tmp=path.join(root,'tmp');
+const pending=path.join(tmp,'.smarttech-restart-pending');
+const restart=path.join(tmp,'restart.txt');
+function requestRestart() {
+  requireCondition(!fs.lstatSync(restart,{throwIfNoEntry:false})?.isSymbolicLink(),'Invalid Passenger restart path');
+  const now=new Date();
+  fs.closeSync(fs.openSync(restart,'a'));
+  fs.utimesSync(restart,now,now);
+  fs.unlinkSync(pending);
+}
+function nextRelease(before) {
+  git('fetch','--no-tags','origin','refs/heads/main:refs/remotes/origin/main');
+  const main=git('rev-parse','refs/remotes/origin/main');
+  requireCondition(git('merge-base',before,main)===before,'Local main has diverged from origin/main');
+  if (before===main) return null;
+
+  // Only remote tags count. Annotated tags advertise their commit on a second ^{} line.
+  const tags=new Map();
+  for (const line of git('ls-remote','--tags','origin').split('\n')) {
+    if (!line) continue;
+    const [id,ref]=line.split('\t');
+    const name=ref.slice('refs/tags/'.length).replace(/\^\{\}$/,'');
+    if (ref.endsWith('^{}') || !tags.has(name)) tags.set(name,id);
+  }
+  const byCommit=new Map();
+  for (const [name,id] of tags) byCommit.set(id,name);
+  // Follow main's history, independent of tag spelling, timestamps or package version.
+  const target=git('rev-list','--first-parent',before+'..'+main).split('\n').find(id=>byCommit.has(id));
+  if (!target) return null;
+  requireCondition(git('merge-base',before,target)===before,'Release is not a fast-forward');
+  const tag=byCommit.get(target);
+  const ref='refs/tags/'+tag;
+  git('fetch','--no-tags','origin',ref+':'+ref);
+  requireCondition(git('rev-parse',ref+'^{commit}')===target,'Remote tag changed during update');
+  return {tag,target};
+}
+function update(apply,quiet) {
+  if (standalone) {
+    const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
+    requireCondition(pkg.name==='smarttech-site','Expected the SmartTech application root');
+  }
+  requireCondition(git('rev-parse','--show-prefix')==='', 'Run from the application Git root');
   requireCondition(git('branch','--show-current')==='main','Expected branch main');
   const before=git('rev-parse','HEAD');
-  git('fetch','--no-tags','origin','refs/heads/main:refs/remotes/origin/main','refs/tags/v*:refs/tags/v*');
-  const tags=git('tag','--merged','origin/main','--sort=-version:refname','--list','v*').split('\n');
-  const tag=tags.find(t=>/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(t));
-  requireCondition(tag,'No stable version on origin/main');
-  const target=git('rev-parse','refs/tags/'+tag+'^{commit}');
-  requireCondition(git('ls-remote','origin','refs/tags/'+tag,'refs/tags/'+tag+'^{}')
-    .split('\n').some(row=>row.split('\t')[0]===target),'Remote tag mismatch');
-  if (target===before) return console.log('Current release '+tag);
-  requireCondition(git('merge-base',before,target)===before,'Release is not a fast-forward');
+  requireCondition(!git('status','--porcelain','--untracked-files=no'),'Local edits detected. Review git status.');
+  requireCondition(!fs.lstatSync(tmp,{throwIfNoEntry:false})?.isSymbolicLink(),'Invalid Passenger tmp directory');
+  if (apply && fs.existsSync(pending)) {
+    requireCondition(fs.lstatSync(pending).isFile(),'Invalid pending restart marker');
+    // A previous cron run may have stopped between fast-forward and restart.
+    if (fs.readFileSync(pending,'utf8')===before) {
+      requestRestart();
+      return console.log('Recovered pending Passenger restart.');
+    }
+    fs.unlinkSync(pending);
+  }
+  const release=nextRelease(before);
+  if (!release) {
+    if (!quiet) console.log('No newer tagged commit on origin/main.');
+    return;
+  }
+  const {tag,target}=release;
   const read=(ref,file)=>JSON.parse(git('show',ref+':'+file));
   const pkg=read(target,'package.json');
-  requireCondition(tag==='v'+pkg.version,'Version mismatch');
-  requireCondition(!git('status','--porcelain','--untracked-files=no'),'Local edits detected. Review git status.');
+  const current=read(before,'package.json');
   requireCondition(!git('diff','--name-only',before,target,'--','sql/mysql'),'Review database migrations manually');
-  requireCondition(compatible(read(before,'package-lock.json'),read(target,'package-lock.json')),
+  const deps=p=>[p.dependencies,p.devDependencies,p.optionalDependencies,p.peerDependencies,p.overrides,p.engines];
+  requireCondition(JSON.stringify(deps(current))===JSON.stringify(deps(pkg)) &&
+    !git('diff','--name-only',before,target,'--','vendor') &&
+    compatible(read(before,'package-lock.json'),read(target,'package-lock.json')),
     'Dependency changes require a staged installation');
-  requireCondition(!git('ls-tree','-r','--name-only',target,'--','.env','.env.local','node_modules','admin/data'),
+  requireCondition(!git('ls-tree','-r','--name-only',target,'--','.env','.env.local','node_modules','admin/data','tmp'),
     'Refusing a release that includes private runtime paths');
-  console.log('Available '+tag+' from '+before.slice(0,12));
+  console.log('Available '+tag+' at '+target.slice(0,12)+' from '+before.slice(0,12));
   if (!apply) return;
-  requireCondition(git('rev-parse','HEAD')===before,'Checkout changed');
-  git('merge','--ff-only','--no-overwrite-ignore',target);
-  const tmp=path.join(root,'tmp');
+  requireCondition(git('rev-parse','HEAD')===before && git('branch','--show-current')==='main' &&
+    !git('status','--porcelain','--untracked-files=no'),'Checkout changed');
   fs.mkdirSync(tmp,{recursive:true});
-  fs.closeSync(fs.openSync(path.join(tmp,'restart.txt'),'w'));
+  fs.writeFileSync(pending,target,{flag:'wx'});
+  git('merge','--ff-only','--no-overwrite-ignore',target);
+  requestRestart();
   console.log('Updated to '+tag+'. Passenger restart requested.');
 }
 if (require.main===module) {
-  try { update(process.argv[2]==='--apply'); }
+  const cron=process.argv[2]==='--cron';
+  try { update(cron || process.argv[2]==='--apply',cron); }
   catch (err) {
     console.error(err.safe ? err.message : 'Update stopped. Check Git access, working tree and restart permissions.');
     process.exitCode=1;

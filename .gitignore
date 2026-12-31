@@ -33,3 +33,5 @@ migration-private/
 
 # Reproducible cPanel package (source and builder remain in Git).
 /deploy/
+/tmp/restart.txt
+/tmp/.smarttech-restart-pending

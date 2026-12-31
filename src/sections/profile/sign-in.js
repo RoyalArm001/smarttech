@@ -2,10 +2,22 @@
 (() => {
   const byId = id => document.getElementById(id);
   const staff = document.body.dataset.account === 'staff';
+  const staffBase = document.body.dataset.staffBase || '';
   const form = byId('login-form');
   const password = byId('password');
   const button = byId('submit');
   const language = byId('language');
+  const identifier = byId('email');
+  if (staff) {
+    identifier.type = 'text';
+    identifier.autocapitalize = 'none';
+    identifier.spellcheck = false;
+  }
+  const staffLabels = {
+    hy: ['Լոգին կամ էլ․ հասցե', 'Ստուգեք լոգինը կամ էլ․ հասցեն և գաղտնաբառը։'],
+    en: ['Login or email address', 'Check your login or email address and password.'],
+    ru: ['Логин или электронная почта', 'Проверьте логин или адрес электронной почты и пароль.']
+  };
   const labels = {
     hy: ['Մուտք','Աշխատակիցների մուտք','Էլ․ հասցե','Գաղտնաբառ','Ցույց տալ','Թաքցնել','Մուտք գործել','Ստուգում ենք…','Ստուգեք էլ․ հասցեն և գաղտնաբառը։','Մուտքը ժամանակավորապես անհասանելի է։','Չափազանց շատ փորձեր։ Փորձեք ավելի ուշ։','Գլխավոր էջ'],
     en: ['Sign in','Staff sign in','Email address','Password','Show','Hide','Sign in','Signing in…','Check your email and password.','Sign-in is temporarily unavailable.','Too many attempts. Try again later.','Home'],
@@ -16,6 +28,7 @@
   let words;
   function translate() {
     words = labels[language.value];
+    if (staff) [words[2], words[8]] = staffLabels[language.value];
     document.documentElement.lang = language.value;
     byId('heading').textContent = words[staff ? 1 : 0];
     document.title = byId('heading').textContent + ' | Smart Tech';
@@ -40,9 +53,9 @@
     const notice = byId('message');
     notice.textContent = '';
     try {
-      const response = await fetch(staff ? '/login' : '/api/auth/login', {
+      const response = await fetch(staff ? staffBase+'/login' : '/api/auth/login', {
         method:'POST',headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({email:byId('email').value.trim(),password:password.value}),
+        body: JSON.stringify({[staff ? 'login' : 'email']:identifier.value.trim(),password:password.value}),
         signal:AbortSignal.timeout(15000)
       });
       if (!response.ok) {
@@ -51,7 +64,7 @@
       }
       if (staff) {
         if (response.status !== 204) throw Error();
-        location.replace('/');
+        location.replace(staffBase || '/');
       } else {
         const result = await response.json();
         location.replace(result.user?.username ? '/profile/'+encodeURIComponent(result.user.username) : '/profile');

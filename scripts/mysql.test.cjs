@@ -13,8 +13,7 @@ test('admin diagnostics identify mismatched publications without writing',async(
   const docs={source:'mysql',updatedAt:'1',collections:{photos:[]}};
   const get=async url=>{
     const u=new URL(url);
-    if (u.pathname==='/login') return new Response('<body data-account="staff">');
-    if (u.hostname.startsWith('sysadmin.')) return new Response(null,{status:302,headers:{location:'/login'}});
+    if (u.pathname==='/sysadmin' || u.pathname==='/sysadmin/login') return new Response('<body data-account="staff">');
     return u.pathname==='/' ? new Response('Smart Tech') : Response.json(docs);
   };
   assert.ok((await check(get,async()=>docs)).every(c=>c.ok));
@@ -39,13 +38,15 @@ test('seed, localized SEO, invalid publication data and password hashing',async(
   }
 });
 
-async function fixture(t) {
-  const server=staffApp(origin,secret).listen(0,'127.0.0.1');
+async function fixture(t,base='') {
+  const app=require('express')();
+  app.use(base || '/',staffApp(origin,secret,base));
+  const server=app.listen(0,'127.0.0.1');
   await new Promise(resolve=>server.once('listening',resolve));
   t.after(()=>server.close());
   let cookie='',csrf='';
   return async (path,method='GET',data,headers={})=>{
-    const response=await fetch('http://127.0.0.1:'+server.address().port+path,{
+    const response=await fetch('http://127.0.0.1:'+server.address().port+base+path,{
       method,headers:{origin,cookie,'content-type':'application/json','x-csrf-token':csrf,...headers},
       body:Buffer.isBuffer(data)?data:JSON.stringify(data)
     });
@@ -68,6 +69,48 @@ test('staff runtime denies anonymous, forged cookies and cross-origin requests',
   assert.equal((await call('/inbox')).status,401);
   assert.equal((await call('/staff','GET',undefined,{cookie:'__Host-staff=bad.bad'})).status,401);
   assert.equal((await call('/login','POST',{},{origin:'https://other.example'})).status,403);
+});
+
+test('staff login accepts unique names and email and enforces session permissions',async t=>{
+  const password = crypto.randomBytes(24).toString('hex');
+  const email = 'editor@example.test';
+  const row = {email,privilege:'editor',generation:1,password_hash:await store.passwordHash(password)};
+  const rows = [row];
+  const db = {async execute(sql,[value]) {
+    if (sql.startsWith('INSERT INTO st_audit')) return [];
+    if (sql.startsWith('UPDATE st_staff SET generation')) { row.generation++; return []; }
+    assert.match(sql,/^SELECT \* FROM st_staff WHERE /);
+    const short = sql.includes('SUBSTRING_INDEX');
+    return [rows.filter(r=>(short ? r.email.split('@')[0] : r.email)===value)];
+  }};
+  t.mock.method(store,'db',()=>db);
+  t.mock.method(store,'transaction',work=>work(db));
+  const call = await fixture(t,'/sysadmin');
+  assert.match(await (await call('')).text(),/data-staff-base="\/sysadmin"/);
+  assert.equal((await call('/console.js')).status,401);
+  assert.equal((await call('/login','POST',{},{origin:'https://other.test'})).status,403);
+  const login = data=>call('/login','POST',{password,...data});
+  assert.equal((await login({login:'unknown'})).status,401);
+  assert.equal((await login({login:'editor',password:password+'x'})).status,401);
+  assert.equal((await call('/session')).status,401);
+  const result = await login({login:' editor '});
+  assert.equal(result.status,204);
+  const cookie = result.headers.get('set-cookie').split(';')[0];
+  assert.match(result.headers.get('set-cookie'),/Path=\/sysadmin; .*HttpOnly; Secure; SameSite=Strict/);
+  const panel = await (await call('')).text();
+  assert.match(panel,/src="\/sysadmin\/console.js"/);
+  assert.match(panel,/href="\/sysadmin\/panel.css"/);
+  assert.equal((await call('/console.js')).status,200);
+  assert.equal((await (await call('/session')).json()).role,'editor');
+  assert.equal((await call('/staff')).status,403);
+  assert.equal((await call('/logout','POST',{},{'x-csrf-token':''})).status,403);
+  assert.equal((await call('/logout','POST',{})).status,204);
+  assert.equal((await call('/session','GET',undefined,{cookie})).status,401);
+  rows.push({...row,email:'editor@other.test',privilege:'disabled'});
+  assert.equal((await login({login:'editor'})).status,401);
+  assert.equal((await login({login:'editor@other.test'})).status,401);
+  assert.equal((await login({login:email})).status,204);
+  assert.equal((await login({email})).status,204);
 });
 
 test('empty local database migration, authentication, publication, role revocation and inbox',

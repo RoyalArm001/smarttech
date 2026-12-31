@@ -1,3 +1,4 @@
 # Public asset archives must survive Git checkout byte-for-byte (manifest SHA-256).
 img/** -text
 src/assets/** -text
+scripts/*.sh text eol=lf

@@ -3,8 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {isDeepStrictEqual} = require('node:util');
 const store = require('../lib/mysql-store');
-const staff = 'https://sysadmin.smarttechllc.am';
 const site = 'https://smarttechllc.am';
+const staff = site+'/sysadmin';
 
 // Read-only diagnostics. Never print response bodies, database records or credentials.
 async function checkAdmin(get = fetch, read = store.payload) {
@@ -23,14 +23,14 @@ async function checkAdmin(get = fetch, read = store.payload) {
     const r = await request(staff+'/login');
     return r.status === 200 && (await r.text()).includes('data-account="staff"');
   });
-  await test('Anonymous staff access redirects to login',async()=>{
-    const r = await request(staff+'/');
-    const location = r.headers.get('location');
-    return [302,303,307].includes(r.status) && location && new URL(location,staff).href === staff+'/login';
+  await test('Anonymous /sysadmin serves only the staff login',async()=>{
+    const r = await request(staff);
+    const html = await r.text();
+    return r.status === 200 && html.includes('data-account="staff"') && !html.includes('id="workspace"');
   });
   await test('Public home has no login link',async()=>{
     const r = await request(site+'/');
-    return r.ok && !/profile-page-link|href=["'](?:\/login|\/admin|https:\/\/sysadmin\.)/i.test(await r.text());
+    return r.ok && !/profile-page-link|href=["'](?:\/login|\/admin|\/sysadmin|https:\/\/sysadmin\.)/i.test(await r.text());
   });
   let docs, live;
   await test('Staff MySQL content readable',async()=>{ docs=await read(); return docs?.source==='mysql'; });

@@ -16,7 +16,7 @@ test('dependency changes require intervention',()=>{
   assert.ok(!compatible(lock,updated));
 });
 
-test('preview and apply a stable tag, preserving private settings',t=>{
+test('cron follows new main tags without prompts and preserves private settings',t=>{
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),'smarttech-release-'));
   t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
   const remote=path.join(temp,'source'), app=path.join(temp,'app');
@@ -37,18 +37,54 @@ test('preview and apply a stable tag, preserving private settings',t=>{
   version('1.0.0');
   git(temp,'clone',remote,app);
   fs.writeFileSync(path.join(app,'.env'),'fixture');
+  const run=(...args)=>execFileSync(process.execPath,['scripts/update-release.cjs',...args],{cwd:app,stdio:'pipe',encoding:'utf8'});
+  assert.equal(run('--cron'),'');
   version('1.1.0');
   source('tag','-a','v1.1.0','-m','release');
   version('1.2.0');
-  source('tag','v1.2.0-beta');
-  const run=(...args)=>execFileSync(process.execPath,['scripts/update-release.cjs',...args],{cwd:app,stdio:'pipe',encoding:'utf8'});
+  // A local tag on an untagged remote commit must not select it.
+  git(app,'fetch','--no-tags','origin','main');
+  git(app,'tag','local-only','origin/main');
   assert.match(run(),/Available v1.1.0/);
   assert.equal(git(app,'log','-1','--format=%s'),'1.0.0');
   assert.match(run('--apply'),/Updated to v1.1.0/);
   assert.ok(fs.existsSync(path.join(app,'tmp/restart.txt')));
   assert.equal(fs.readFileSync(path.join(app,'.env'),'utf8'),'fixture');
-  assert.match(run('--apply'),/Current release/);
-  source('tag','v1.2.0');
+  assert.match(run('--apply'),/No newer tagged commit/);
+  assert.equal(run('--cron'),'');
+  const pending=path.join(app,'tmp/.smarttech-restart-pending');
+  fs.unlinkSync(path.join(app,'tmp/restart.txt'));
+  fs.writeFileSync(pending,git(app,'rev-parse','HEAD'));
+  assert.match(run('--cron'),/Recovered pending Passenger restart/);
+  assert.ok(!fs.existsSync(pending) && fs.existsSync(path.join(app,'tmp/restart.txt')));
+  source('tag','v1.2.0-beta');
   fs.appendFileSync(path.join(app,'package.json'),' ');
-  assert.throws(()=>run('--apply'),err=>err.stderr.includes('Local edits'));
+  assert.throws(()=>run('--cron'),err=>err.stderr.includes('Local edits'));
+  git(app,'restore','package.json');
+  assert.match(run('--cron'),/Updated to v1.2.0-beta/);
+  source('tag','v99.0.0','HEAD~1');
+  source('tag','v1.2.0');
+  assert.equal(run('--cron'),'');
+  const publish=name=>{
+    fs.writeFileSync(path.join(remote,'fixture.txt'),name);
+    source('add','fixture.txt');
+    source('commit','-m',name);
+    source('tag','-a',name,'-m',name);
+  };
+  source('switch','-c','feature');
+  publish('feature-preview');
+  source('switch','main');
+  assert.equal(run('--cron'),'');
+  publish('z-first');
+  publish('hotfix/layout');
+  assert.match(run('--cron'),/Updated to hotfix\/layout/);
+  assert.equal(fs.readFileSync(path.join(app,'fixture.txt'),'utf8'),'hotfix/layout');
+  assert.equal(run('--cron'),'');
+  fs.mkdirSync(path.join(remote,'sql/mysql'),{recursive:true});
+  fs.writeFileSync(path.join(remote,'sql/mysql/test.sql'),'-- fixture');
+  version('1.3.0');
+  source('tag','v1.3.0');
+  assert.throws(()=>run('--cron'),err=>err.stderr.includes('database migrations'));
+  assert.equal(git(app,'log','-1','--format=%s'),'hotfix/layout');
+  assert.equal(fs.readFileSync(path.join(app,'.env'),'utf8'),'fixture');
 });

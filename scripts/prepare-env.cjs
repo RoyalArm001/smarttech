@@ -7,7 +7,7 @@ function prepare(input) {
   const defaults = new Map(Object.entries({
     NODE_ENV: 'production', PUBLIC_CONTENT_SOURCE: 'repository',
     DB_HOST: 'localhost', DB_PORT: '3306', DB_NAME: 'mdvovqwqjkwglcdq_SmartTech',
-    DB_USER: '', DB_PASSWORD: '', SESSION_SECRET: '', STAFF_ORIGIN: 'https://sysadmin.smarttechllc.am'
+    DB_USER: '', DB_PASSWORD: '', SESSION_SECRET: '', STAFF_ORIGIN: 'https://smarttechllc.am'
   }));
   const lines = [];
   const seen = new Map();

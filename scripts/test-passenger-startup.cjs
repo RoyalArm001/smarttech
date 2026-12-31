@@ -8,7 +8,7 @@ test('server.js starts once when loaded by a simulated Passenger loader', async 
   assert.ok(!fs.existsSync(path.resolve(__dirname,'../.env')) && !fs.existsSync(path.resolve(__dirname,'../.env.local')));
   for (const key of Object.keys(process.env)) if (/SUPABASE|POSTGRES|OPENAI|GEMINI|SMTP|RESEND/.test(key)) delete process.env[key];
   let calls=0, configuration;
-  process.env.STAFF_ORIGIN='https://sysadmin.smarttechllc.am';
+  process.env.STAFF_ORIGIN='https://smarttechllc.am';
   process.env.SESSION_SECRET=require('node:crypto').randomBytes(32).toString('hex');
   global.PhusionPassenger = { configure(value) { configuration=value; } };
   const original = http.Server.prototype.listen;
@@ -33,11 +33,21 @@ test('server.js starts once when loaded by a simulated Passenger loader', async 
       }).on('error',reject);
     });
     const staff='sysadmin.smarttechllc.am', web='smarttechllc.am';
-    assert.equal((await get(staff,'/')).location,'/login');
-    assert.match((await get(staff,'/login')).body,/data-account="staff"/);
-    assert.equal((await get(staff,'/inbox')).status,401);
+    for (const route of ['/sysadmin','/sysadmin/','/sysadmin/login']) {
+      const page = await get(web,route);
+      assert.equal(page.status,200);
+      assert.match(page.body,/data-account="staff"/);
+      assert.match(page.body,/src="\/sysadmin\/src\/sections\/profile\/sign-in.js/);
+      assert.doesNotMatch(page.body,/id="workspace"/);
+    }
+    assert.equal((await get(web,'/sysadmin/src/sections/profile/sign-in.js')).status,200);
+    assert.equal((await get(web,'/sysadmin/session')).status,401);
+    assert.equal((await get(web,'/sysadmin/inbox')).status,401);
+    assert.equal((await get('other.test','/sysadmin',{'x-forwarded-host':web})).status,404);
+    assert.equal((await get(staff,'/')).status,503);
     assert.match((await get(web,'/login',{'x-forwarded-host':staff})).body,/data-account="public"/);
     assert.equal((await get(web,'/api/admin')).status,404);
+    assert.equal((await get(web,'/admin')).status,404);
     assert.equal(calls,1);
   } finally {
     http.Server.prototype.listen=original; delete global.PhusionPassenger;

@@ -1,13 +1,21 @@
 'use strict';
 const el = id => document.getElementById(id);
+const base = document.body.dataset.staffBase || '';
+function checkSession(response) {
+  if (response.status===401) location.replace(base || '/login');
+}
 let session, revision, offset = 0;
 async function api(path,method='GET',data) {
-  const response = await fetch('/'+path,{
+  const response = await fetch(base+'/'+path,{
     method, headers:{'Content-Type':'application/json','X-CSRF-Token':session?.csrf || ''},
     body:JSON.stringify(data)
   });
-  if (response.status===401) location.replace('/login');
+  checkSession(response);
   if (!response.ok) throw Error(response.status === 409 ? 'Տվյալները փոխվել են։ Պահեք ձեր պատճենը և վերաբացեք բաժինը։' : 'Սխալ '+response.status);
+  if (method==='PUT' && path.startsWith('documents/')) {
+    // Public tabs also poll when browser storage is unavailable.
+    try { localStorage.setItem('smarttech.cms.updated',String(Date.now())); } catch {}
+  }
   return response.status===204 ? null : response.json();
 }
 function bind(element,task,event='click') {
@@ -73,7 +81,8 @@ el('photo').onchange=()=>{ uploaded=''; el('url').textContent=''; };
 bind(el('upload'),async()=>{
   const file=el('photo').files[0];
   if (!file) return;
-  const result=await fetch('/media',{method:'POST',headers:{'X-CSRF-Token':session.csrf},body:file});
+  const result=await fetch(base+'/media',{method:'POST',headers:{'X-CSRF-Token':session.csrf},body:file});
+  checkSession(result);
   if (!result.ok) throw Error('Նկարը չի վերբեռնվել։');
   uploaded=(await result.json()).url;
   el('url').textContent=uploaded;
