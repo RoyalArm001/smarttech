@@ -71,6 +71,26 @@ test('staff runtime denies anonymous, forged cookies and cross-origin requests',
   assert.equal((await call('/login','POST',{},{origin:'https://other.example'})).status,403);
 });
 
+test('staff login fails closed on lookup and audit errors without leaking details',async t=>{
+  const call = await fixture(t,'/sysadmin');
+  const log = t.mock.method(console,'error',()=>{});
+  const password = crypto.randomBytes(20).toString('hex');
+  const row = {email:'fixture@example.test',password_hash:await store.passwordHash(password),privilege:'editor',generation:1};
+  let lookup = true;
+  t.mock.method(store,'db',()=>({execute:async sql=>{
+    if (!lookup && sql.startsWith('SELECT')) return [[row]];
+    throw Object.assign(Error(password),{code:lookup?'DB_CONFIG_MISSING':'ER_NO_SUCH_TABLE'});
+  }}));
+  for (const stage of ['lookup','audit']) {
+    const response = await call('/login','POST',{login:'fixture',password});
+    assert.equal(response.status,503);
+    assert.equal(response.headers.has('set-cookie'),false);
+    assert.deepEqual(await response.json(),{error:'Sign-in unavailable'});
+    assert.deepEqual(log.mock.calls.at(-1).arguments,['[staff-login]',stage,lookup?'DB_CONFIG_MISSING':'ER_NO_SUCH_TABLE']);
+    lookup = false;
+  }
+});
+
 test('staff login accepts unique names and email and enforces session permissions',async t=>{
   const password = crypto.randomBytes(24).toString('hex');
   const email = 'editor@example.test';
