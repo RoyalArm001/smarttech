@@ -290,6 +290,7 @@ const mimeTypes = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
+  ".woff2": "font/woff2",
   ".avif": "image/avif",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
@@ -1854,6 +1855,9 @@ if (appMode.isWebEnabled()) require('./lib/project-seo-routes')(app, async () =>
 });
 
 if (appMode.isWebEnabled()) require('./lib/publication-routes')(app, mysqlMode ? mysqlStore.payload : null);
+if (appMode.isWebEnabled() && mysqlMode) {
+  require('./lib/design-previews')(app, mysqlStore.payload, {limiter: publicApiLimiter});
+}
 
 app.get("/robots.txt", publicApiLimiter, (request, response) => {
   response.setHeader("Content-Type", "text/plain; charset=utf-8");

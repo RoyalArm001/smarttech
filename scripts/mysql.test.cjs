@@ -276,6 +276,29 @@ test('empty local database migration, authentication, publication, role revocati
       const get=path=>fetch('http://127.0.0.1:'+app.address().port+path);
       assert.equal((await get(image)).headers.get('content-type'),'image/webp');
       assert.equal((await (await get('/api/content')).json()).collections.company.name,doc.body.name);
+      for (const route of ['/new1','/new2']) {
+        const page=await get(route);
+        assert.equal(page.status,200);
+        assert.match(page.headers.get('x-robots-tag'),/noindex/);
+        assert.equal(page.headers.get('cache-control'),'no-store');
+        assert.ok((await page.text()).includes(doc.body.name));
+      }
+      for (const asset of ['style.css','controls.js','building.webp','hy.woff2','latin.woff2']) {
+        const response=await get('/src/previews/'+asset);
+        assert.equal(response.status,200);
+        if (asset.endsWith('.woff2')) assert.equal(response.headers.get('content-type'),'font/woff2');
+        await response.arrayBuffer();
+      }
+      const contacts=await (await user('/documents/contacts')).json();
+      const previousEmail=contacts.body.email;
+      contacts.body.email='published@example.test';
+      assert.equal((await user('/documents/contacts','PUT',contacts)).status,204);
+      for (const route of ['/new1','/new2']) {
+        const refreshed=await (await get(route)).text();
+        assert.ok(refreshed.includes(contacts.body.email) && !refreshed.includes(previousEmail));
+      }
+      assert.doesNotMatch(await (await get('/sitemap.xml')).text(),/\/new[12]\b/);
+      assert.doesNotMatch(await (await get('/')).text(),/\/src\/previews\//);
       assert.equal((await get('/admin')).status,404);
       const photos=await (await user('/documents/photos')).json();
       photos.body.push({id:crypto.randomUUID(),image,title:'Sample',section:'projects'});
