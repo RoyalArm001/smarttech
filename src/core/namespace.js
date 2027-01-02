@@ -33,8 +33,9 @@
   root.SmartTech.projectBadgeStage = badgeStage;
 
   if (typeof module === "object" && module.exports) { module.exports = api; return; }
-  // Load optional web fonts without blocking the first page render.
-  if (root.document && !root.document.getElementById("smarttech-web-fonts")) {
+  // Load optional web fonts without blocking the first page render (skip inside strict-CSP staff panel).
+  if (root.document && !root.document.getElementById("smarttech-web-fonts") &&
+      !(root.document.body && root.document.body.hasAttribute("data-staff-base"))) {
     var fonts = root.document.createElement("link");
     fonts.id = "smarttech-web-fonts";
     fonts.rel = "stylesheet";

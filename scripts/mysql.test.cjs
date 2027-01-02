@@ -118,10 +118,23 @@ test('staff login accepts unique names and email and enforces session permission
   const cookie = result.headers.get('set-cookie').split(';')[0];
   assert.match(result.headers.get('set-cookie'),/Path=\/sysadmin; .*HttpOnly; Secure; SameSite=Strict/);
   const panel = await (await call('')).text();
-  assert.match(panel,/src="\/sysadmin\/console.js"/);
-  assert.match(panel,/href="\/sysadmin\/panel.css"/);
+  assert.match(panel,/src="\/sysadmin\/console\.js"/);
+  assert.match(panel,/src="\/sysadmin\/cms-editor\.js"/);
+  assert.match(panel,/src="\/sysadmin\/src\/core\/namespace\.js"/);
+  assert.match(panel,/href="\/sysadmin\/panel\.css"/);
+  assert.match(panel,/id="workspace-cms"/);
+  assert.match(panel,/id="workspace-media"/);
+  assert.match(panel,/id="workspace-album"/);
+  assert.match(panel,/id="workspace-inbox"/);
+  assert.match(panel,/id="workspace-staff"/);
   assert.equal((await call('/console.js')).status,200);
-  assert.equal((await (await call('/session')).json()).role,'editor');
+  assert.equal((await call('/cms-editor.js')).status,200);
+  assert.equal((await call('/src/core/namespace.js')).status,200);
+  assert.equal((await call('/img/icons/smarttech-favicon-32.png')).status,200);
+  const sessJson = await (await call('/session')).json();
+  assert.equal(sessJson.role,'editor');
+  assert.equal(sessJson.actor,email);
+  assert.ok(sessJson.expiresAt > Date.now());
   assert.equal((await call('/staff')).status,403);
   assert.equal((await call('/logout','POST',{},{'x-csrf-token':''})).status,403);
   assert.equal((await call('/logout','POST',{})).status,204);
@@ -287,6 +300,64 @@ test('empty local database migration, authentication, publication, role revocati
     assert.equal((await owner('/session')).status,401);
     assert.equal((await store.db().query("SELECT id FROM st_audit WHERE action_name='publish' AND target='company'"))[0].length,1);
   });
+
+test('staff media list, preview and safe delete protect referenced images',async t=>{
+  const password = crypto.randomBytes(20).toString('hex');
+  const email = 'editor@example.test';
+  const row = {email,privilege:'editor',generation:1,password_hash:await store.passwordHash(password)};
+  const mediaId = crypto.randomUUID();
+  const unusedId = crypto.randomUUID();
+  const sampleWebp = Buffer.from('RIFF\x00\x00\x00\x00WEBPVP8 ');
+  const mediaMap = new Map([
+    [mediaId, { id: mediaId, image: sampleWebp, created_at: new Date() }],
+    [unusedId, { id: unusedId, image: sampleWebp, created_at: new Date() }]
+  ]);
+  const docs = [{ name: 'company', body: JSON.stringify({ logo: '/media/' + mediaId + '.webp' }) }];
+  const db = {
+    async query(sql) {
+      if (sql.startsWith('SELECT id, OCTET_LENGTH(image)')) {
+        return [[...mediaMap.values()].map(m => ({ id: m.id, bytes: m.image.length, created_at: m.created_at }))];
+      }
+      if (sql.startsWith('SELECT name,body FROM st_documents')) return [docs];
+      throw new Error('Unexpected query: ' + sql);
+    },
+    async execute(sql, params) {
+      if (sql.startsWith('SELECT * FROM st_staff WHERE email=')) return [[row]];
+      if (sql.startsWith('INSERT INTO st_audit')) return [];
+      if (sql.startsWith('SELECT image FROM st_media WHERE id=')) {
+        const m = mediaMap.get(params[0]);
+        return [m ? [{ image: m.image }] : []];
+      }
+      if (sql.startsWith('DELETE FROM st_media WHERE id=')) {
+        const deleted = mediaMap.delete(params[0]);
+        return [{ affectedRows: deleted ? 1 : 0 }];
+      }
+      throw new Error('Unexpected execute: ' + sql);
+    }
+  };
+  t.mock.method(store,'db',()=>db);
+  t.mock.method(store,'transaction',work=>work(db));
+  const call = await fixture(t,'/sysadmin');
+  assert.equal((await call('/login','POST',{email,password})).status,204);
+  await call('/session');
+
+  const list = await call('/media');
+  assert.equal(list.status,200);
+  assert.equal((await list.json()).items.length,2);
+
+  const preview = await call('/media/' + mediaId + '.webp');
+  assert.equal(preview.status,200);
+  assert.equal(preview.headers.get('content-type'),'image/webp');
+
+  const blocked = await call('/media/' + mediaId, 'DELETE');
+  assert.equal(blocked.status,409);
+  assert.deepEqual((await blocked.json()).usedIn,['company']);
+  assert.ok(mediaMap.has(mediaId));
+
+  const removed = await call('/media/' + unusedId, 'DELETE', undefined, {'content-type':''});
+  assert.equal(removed.status,204);
+  assert.ok(!mediaMap.has(unusedId));
+});
 
 test('image migration converts local/remote assets to deterministic st_media rows and rewrites st_documents idempotently',async()=>{
   const migrator = require('./migrate-images-to-mysql.cjs');
