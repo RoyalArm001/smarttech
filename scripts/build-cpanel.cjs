@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'deploy', 'cpanel');
 const marker = '.smarttech-package';
-const roots = ['src','pages','lib','admin','vendor','sql','scripts','img','content'];
+const roots = ['src','pages','lib','admin','vendor','sql','scripts','img'];
 const files = ['package.json','package-lock.json','app.js','new-start.js','server.js','manifest.json','robots.txt','sitemap.xml','llms.txt','CPANEL.md','MYSQL.md','CPANEL-VALIDATION.md','tools/test-public-translations.cjs','tools/start-local.js','tools/cpanel-diagnose.js'];
 const forbiddenDirectories = new Set(['node_modules','.git','dist','deploy','data','published','admin-album','migration-private']);
 const copied = [];
@@ -55,7 +55,7 @@ fs.writeFileSync(path.join(output,'.env.example'),env.map(line=>({ 'STAFF_ORIGIN
 fs.copyFileSync(path.join(root,'MYSQL.md'),path.join(output,'README.md'));
 fs.writeFileSync(path.join(output,'deployment-manifest.json'),JSON.stringify({
   generatedAt:new Date().toISOString(), node:'22.x', startup:'new-start.js', staffHost:'smarttechllc.am', staffPath:'/sysadmin',
-  backend:'Express', database:'MySQL + Supabase Auth/Storage', databaseExportIncluded:false,
+  backend:'Express', database:'MySQL', databaseExportIncluded:false,
   warning:'Local validation only; configure MySQL and Supabase credentials and verify cPanel before cutover.', files:copied
 },null,2)+'\n');
 console.log('cPanel + Express + MySQL package created: deploy/cpanel ('+copied.length+' source files).');

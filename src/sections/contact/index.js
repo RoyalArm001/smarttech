@@ -1,13 +1,14 @@
 (function (site) {
   site.sections.contact = function contact() {
     var e = site.utils.escapeHtml;
-    var contacts = site.content.contacts;
-    var labels = site.i18n.get("contact.labels");
-    var mapUrl = "https://maps.google.com/?ll=" + contacts.map.lat + "," + contacts.map.lng;
+    var contacts = site.content.contacts || {};
+    var labels = site.i18n.get("contact.labels", {}) || {};
+    var map = contacts.map || { lat: 40.1763311, lng: 44.5111915 };
+    var mapUrl = "https://maps.google.com/?ll=" + map.lat + "," + map.lng;
     var phoneLabels = [labels.office, labels.powder, labels.store, labels.main];
-    var emails = contacts.emails && contacts.emails.length ? contacts.emails : [contacts.email];
+    var emails = contacts.emails && contacts.emails.length ? contacts.emails : (contacts.email ? [contacts.email] : []);
 
-    var phoneLinks = contacts.phones.map(function (phone, index) {
+    var phoneLinks = (contacts.phones || []).map(function (phone, index) {
       return '' +
         '<a class="contact-line" href="' + e(site.utils.telHref(phone.number)) + '">' +
           '<span>' + e(site.i18n.language === "hy" ? phone.label || phoneLabels[index] || "" : phoneLabels[index] || phone.label || "") + '</span>' +
@@ -15,7 +16,7 @@
         '</a>';
     }).join("");
 
-    var socialLinks = contacts.socials.map(function (social) {
+    var socialLinks = (contacts.socials || []).map(function (social) {
       return '<a href="' + e(social.href) + '" target="_blank" rel="noreferrer">' + e(social.label) + '</a>';
     }).join("");
 

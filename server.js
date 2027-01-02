@@ -50,7 +50,16 @@ const httpCompression = require("./lib/http-compression");
 const chatLocalKnowledge = require("./lib/chat-local-knowledge");
 const appMode = require("./lib/app-mode");
 const https = require("https");
-const bundledContent = require("./lib/bundled-content");
+function optionalModule(relPath, fallback) {
+  try {
+    const resolved = path.resolve(__dirname, relPath);
+    return fs.existsSync(resolved) ? require(resolved) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+const bundledContent = optionalModule("./lib/bundled-content.js", { projectTranslations: {}, locales: {} });
+const mediaMap = optionalModule("./lib/media-map.json", {});
 const projectStages = require("./src/core/namespace");
 const cmsPublish = require("./lib/cms-publish");
 
@@ -1851,6 +1860,10 @@ if (appMode.isWebEnabled()) require('./lib/project-seo-routes')(app, async () =>
   if (cmsPanelApiPaused) return require('./lib/project-seo').catalog;
   const data = await fetchSupabasePublicData();
   return data && Array.isArray(data.collections?.projects) ? data.collections.projects : require('./lib/project-seo').catalog;
+}, async () => {
+  if (cmsPanelApiPaused) return null;
+  const data = await fetchSupabasePublicData();
+  return data && data.collections ? data.collections : null;
 });
 
 if (appMode.isWebEnabled()) require('./lib/publication-routes')(app, mysqlMode ? mysqlStore.payload : null);
@@ -1865,14 +1878,17 @@ app.get("/sitemap.xml", publicApiLimiter, async (request, response) => {
   response.setHeader("Content-Type", "application/xml; charset=utf-8");
   response.setHeader("Cache-Control", "public, max-age=3600");
   const additional = [];
+  let projectsList;
   if (mysqlMode) {
     response.setHeader('Cache-Control','no-cache');
-    const posts = (await mysqlStore.payload()).collections.seoArticles;
+    const collections = (await mysqlStore.payload()).collections;
+    const posts = collections.seoArticles || [];
+    projectsList = collections.projects;
     for (const post of posts) if (!Object.hasOwn(seo.routeSeo,'blog-'+post.slug)) {
       additional.push(require('./lib/seo-articles').buildArticleRouteSeo(post));
     }
   }
-  response.status(200).send(seo.sitemapXml(additional));
+  response.status(200).send(seo.sitemapXml(additional, projectsList));
 });
 
 if (appMode.isWebEnabled()) {
@@ -3432,6 +3448,30 @@ function sendStatic(response, targetPath, request) {
 
   fs.stat(targetPath, (statError, stat) => {
     if (statError) {
+      if (statError.code === "ENOENT" && mysqlMode) {
+        const relative = "/" + path.relative(siteDir, targetPath).split(path.sep).join("/");
+        const mapped = mediaMap[relative];
+        if (mapped && /^\/media\/([a-f0-9-]{36})\.webp$/i.test(mapped)) {
+          mysqlStore.db().execute("SELECT image FROM st_media WHERE id=?", [mapped.slice(7, 43)]).then(([[row]]) => {
+            if (!row) {
+              response.writeHead(404);
+              response.end("Not found");
+              return;
+            }
+            response.writeHead(200, {
+              "content-type": "image/webp",
+              "cache-control": "public, max-age=31536000, immutable",
+              "content-length": String(row.image.length)
+            });
+            if (request && request.method === "HEAD") response.end();
+            else response.end(row.image);
+          }).catch(() => {
+            response.writeHead(503);
+            response.end("Service Unavailable");
+          });
+          return;
+        }
+      }
       if (statError.code === "ENOENT" && !mysqlMode) {
         const relative = path.relative(siteDir, targetPath).split(path.sep).join("/");
         if (relative.startsWith("img/")) {

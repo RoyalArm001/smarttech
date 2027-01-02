@@ -1,4 +1,8 @@
 (function (site) {
+  var cmsSsrData = document.getElementById('cms-ssr-data');
+  if (cmsSsrData && site.cms) {
+    try { site.cms.apply(JSON.parse(cmsSsrData.textContent)); } catch (error) { /* The public API can still load content. */ }
+  }
   var projectSeoData = document.getElementById('project-seo-data');
   if (projectSeoData && site.cms) {
     try { site.cms.apply({ collections: { projects: [JSON.parse(projectSeoData.textContent)] } }); } catch (error) { /* The public API can still load the project. */ }
@@ -5199,10 +5203,12 @@
   if (CMS_PANEL_API_PAUSED) {
     bootSite();
   } else {
-    document.getElementById("site-header").innerHTML = site.sections.header();
-    setupNavigation();
-    setupThemeToggle();
-    setupLanguageSwitcher();
+    if (site.cms && site.cms.loaded) {
+      document.getElementById("site-header").innerHTML = site.sections.header();
+      setupNavigation();
+      setupThemeToggle();
+      setupLanguageSwitcher();
+    }
     loadCmsContent().finally(bootSite);
   }
 

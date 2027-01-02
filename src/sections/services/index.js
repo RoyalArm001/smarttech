@@ -260,7 +260,7 @@
         action: site.i18n.get("common.requestSurvey", site.i18n.get("common.proposal")),
         actionKey: "common.requestSurvey",
         href: site.utils.pageUrl("request"),
-        image: site.content.services[2] ? site.content.services[2].image : site.content.services[0].image,
+        image: (site.content.services[2] && site.content.services[2].image) || (site.content.services[0] && site.content.services[0].image) || "/img/smart-tech.png",
         tone: "services"
       }) +
       '<section id="services-content" class="section services-section">' +

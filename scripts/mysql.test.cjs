@@ -606,6 +606,7 @@ test('staff cryptography uses HKDF-SHA256, AES-256-GCM AAD binding and tamper-ev
 test('MySQL-native member auth, profiles, avatar upload, team enrichment and owner member CRUD work without Supabase',async t=>{
   const mysqlMembers = require('../lib/mysql-members');
   const seed = store.seed();
+  seed.team = [{ id: 'director', title: 'Տնօրեն', accent: 'DIR', department: 'Management', roleLevel: 'director', email: 'director@smarttechllc.am' }];
   const docs = new Map(Object.entries(seed).map(([k,v])=>[k,{body:v,revision:1}]));
   const members = new Map();
   const media = new Map();

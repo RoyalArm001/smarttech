@@ -47,17 +47,7 @@
     };
   }
 
-  site.content.navigation = [
-    { href: "#top" },
-    { href: "#services", submenu: true },
-    { href: "#projects", submenu: true },
-    { href: "#team", submenu: true },
-    { href: "#partners" },
-    { href: "#blog" },
-    { href: "#about" },
-    { href: "#contact" },
-    { href: "#chat" }
-  ];
+  site.content.navigation = [];
 
   site.content.buildNavChildren = function buildNavChildren(route) {
     if (route === "services") {

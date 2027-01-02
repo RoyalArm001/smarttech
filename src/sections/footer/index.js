@@ -20,9 +20,9 @@
 
   site.sections.footer = function footer() {
     var e = site.utils.escapeHtml;
-    var company = site.content.company;
-    var contacts = site.content.contacts;
-    var nav = site.i18n.get("nav");
+    var company = site.content.company || {};
+    var contacts = site.content.contacts || {};
+    var nav = site.i18n.get("nav", {}) || {};
     var language = site.i18n.language || "hy";
     var footerLabels = {
       hy: { views: "Դիտումներ", socials: "Սոցիալական հղումներ", mail: "Գրել նամակ", info: "Տեղեկատվություն", assistant: "AI օգնական", calculator: "CCTV հաշվիչ", maintenance: "Սպասարկում", developers: "Կառուցապատողներին", blog: "Բլոգ", address: "Վազգեն Սարգսյան 10, Երևան" },

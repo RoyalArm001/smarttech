@@ -32,6 +32,10 @@ npm run db -- stats
 
 Public accounts (`/login`, `/profile`, `/profile/:username`) and admin member management (`/sysadmin`) run directly against MySQL `st_members` and `st_media` whenever `PUBLIC_CONTENT_SOURCE=mysql` is active. Use `npm run db -- backup /abs/path/backup.json.enc` with `BACKUP_KEY_FILE` outside the repository to create an AES-256-GCM encrypted snapshot.
 
+## DB-only empty repository (`v1.7`)
+
+Starting with `v1.7`, bulk content snapshots (`content/`, `lib/bundled-content.js`, `lib/project-catalog.json`, populated `src/content/*`) and bulk images (`img/` project/job/partner/certificate/service/external files and `src/assets/team/`) are removed from Git `main` and replaced with minimal hydration stubs plus `lib/media-map.json` mapping legacy asset paths to MySQL `st_media` WebP rows. Only essential app icons/OG/brand assets (`img/icons/`, `img/smart-tech*.png`, `src/assets/brand/`) remain on disk. A local pre-cleanup backup archive (`database/backups/*.zip`, ignored by Git) must be extracted first if seeding a brand-new empty database from scratch before running `npm run migrate:all`.
+
 ## Versioned cPanel updates
 
 The public /login uses existing Supabase accounts. The staff entry /sysadmin uses st_staff. Sign in with a full email or its unique part before @ and the staff password. Use the full email if the short login is ambiguous. Existing installations with staff accounts do not need to run the owner command again. Use npm run db -- check for a read-only connection check, then npm run db -- verify to check required content. Only enable PUBLIC_CONTENT_SOURCE=mysql after verifying the reviewed import. Restart Passenger after changing .env. The staff editor can upload an image, publish it in the album and optionally attach it to a three-language post. Uploads are public by URL immediately. Changes to content need no Git command.
