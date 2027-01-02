@@ -1,6 +1,6 @@
 {
   "name": "smarttech-site",
-  "version": "1.6",
+  "version": "1.7",
   "private": true,
   "type": "commonjs",
   "scripts": {
@@ -17,6 +17,8 @@
     "dev": "node tools/start-local.js",
     "local": "node tools/start-local.js",
     "preview": "node tools/start-local.js",
+    "preview:designs": "node scripts/preview-designs.cjs",
+    "test:designs": "node --test scripts/design-previews.test.cjs",
     "serve": "node server.js",
     "web": "npm run build",
     "seo": "node lib/apply-seo.js",

@@ -32,6 +32,14 @@ npm run db -- stats
 
 Public accounts (`/login`, `/profile`, `/profile/:username`) and admin member management (`/sysadmin`) run directly against MySQL `st_members` and `st_media` whenever `PUBLIC_CONTENT_SOURCE=mysql` is active. Use `npm run db -- backup /abs/path/backup.json.enc` with `BACKUP_KEY_FILE` outside the repository to create an AES-256-GCM encrypted snapshot.
 
+## Comparing homepage designs
+
+With `PUBLIC_CONTENT_SOURCE=mysql`, open `/new1` (projects) or `/new2` (interactive services) in the public web app. Each request reads the current published MySQL content. Reload after saving an edit in the staff console. Try `?lang=hy`, `?lang=ru` or `?lang=en`. The footer switches designs without changing the language. The designs use their own headings and layout. Project details, contact and request links continue to use the current site.
+
+The pages are public to anyone with the URL, marked noindex, omitted from the sitemap and separate from `/`. No selection is saved. This change requires no additional environment variables, dependencies, SQL migrations or data import.
+
+For a comparison on a workstation with the project dependencies installed, run `npm run preview:designs`. Open `http://127.0.0.1:4173/new1` or `http://127.0.0.1:4173/new2`. The local listener reads the public SmartTech content API and media. It needs internet access and no database credentials. Do not run it under Passenger.
+
 ## Versioned cPanel updates
 
 The public /login uses existing Supabase accounts. The staff entry /sysadmin uses st_staff. Sign in with a full email or its unique part before @ and the staff password. Use the full email if the short login is ambiguous. Existing installations with staff accounts do not need to run the owner command again. Use npm run db -- check for a read-only connection check, then npm run db -- verify to check required content. Only enable PUBLIC_CONTENT_SOURCE=mysql after verifying the reviewed import. Restart Passenger after changing .env. The staff editor can upload an image, publish it in the album and optionally attach it to a three-language post. Uploads are public by URL immediately. Changes to content need no Git command.

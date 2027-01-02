@@ -62,6 +62,8 @@ test('cron follows new main tags without prompts and preserves private settings'
   assert.throws(()=>run('--cron'),err=>err.stderr.includes('Local edits'));
   git(app,'restore','package.json');
   assert.match(run('--cron'),/Updated to v1.2.0-beta/);
+  const beforePause=git(app,'rev-parse','HEAD');
+  assert.equal(beforePause,source('rev-parse','v1.2.0-beta^{commit}'));
   source('tag','v99.0.0','HEAD~1');
   source('tag','v1.2.0');
   assert.equal(run('--cron'),'');
@@ -80,7 +82,7 @@ test('cron follows new main tags without prompts and preserves private settings'
   fs.mkdirSync(path.join(app,'admin','data'),{recursive:true});
   fs.writeFileSync(path.join(app,'admin','data','update-policy.json'),JSON.stringify({autoUpdate:false}));
   assert.equal(run('--cron'),'');
-  assert.equal(git(app,'log','-1','--format=%s'),'1.2.0-beta');
+  assert.equal(git(app,'rev-parse','HEAD'),beforePause);
   fs.writeFileSync(path.join(app,'admin','data','update-policy.json'),JSON.stringify({autoUpdate:true}));
   assert.match(run('--cron'),/Updated to hotfix\/layout/);
   assert.equal(fs.readFileSync(path.join(app,'fixture.txt'),'utf8'),'hotfix/layout');
