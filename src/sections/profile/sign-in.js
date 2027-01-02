@@ -52,11 +52,14 @@
     translate();
     const notice = byId('message');
     notice.textContent = '';
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
     try {
       const response = await fetch(staff ? staffBase+'/login' : '/api/auth/login', {
         method:'POST',headers:{'Content-Type':'application/json'},
+        credentials:'same-origin',
         body: JSON.stringify({[staff ? 'login' : 'email']:identifier.value.trim(),password:password.value}),
-        signal:AbortSignal.timeout(15000)
+        signal: controller ? controller.signal : undefined
       });
       if (!response.ok) {
         notice.textContent = words[response.status === 429 ? 10 : response.status >= 500 ? 9 : 8];
@@ -70,7 +73,7 @@
         location.replace(result.user?.username ? '/profile/'+encodeURIComponent(result.user.username) : '/profile');
       }
     } catch { notice.textContent = words[9]; }
-    finally { button.disabled = false; translate(); }
+    finally { if (timer) clearTimeout(timer); button.disabled = false; translate(); }
   };
   if (!staff) fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json()).then(data=>{
     if (data.authenticated) location.replace('/profile');

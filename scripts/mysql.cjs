@@ -1,8 +1,9 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const {loadEnvFile} = require('../lib/load-env');
 const envFile = path.resolve(__dirname,'../.env');
-if (require.main === module && fs.existsSync(envFile)) process.loadEnvFile(envFile);
+if (require.main === module) loadEnvFile(envFile);
 const crypto = require('node:crypto');
 const s = require('../lib/mysql-store');
 async function migrate() {
@@ -25,11 +26,29 @@ async function migrate() {
 }
 async function run(command, file) {
   if (command === 'check') {
-    const missing = ['DB_NAME','DB_USER','DB_PASSWORD'].filter(key=>!process.env[key]);
+    const missing = ['DB_NAME','DB_USER','DB_PASSWORD'].filter(key=>!process.env[key]?.trim());
     if (missing.length) throw Error('Missing settings: '+missing.join(', '));
     const [[row]] = await s.db().query('SELECT 1 AS connected');
     s.check(row.connected === 1);
     console.log('MySQL connected. Public MySQL mode: '+(process.env.PUBLIC_CONTENT_SOURCE==='mysql'?'on':'off'));
+    const staffOrigin = String(process.env.STAFF_ORIGIN || '').trim().replace(/\/+$/, '');
+    const originValid = staffOrigin === 'https://smarttechllc.am' || staffOrigin === 'https://sysadmin.smarttechllc.am';
+    const secretValid = (process.env.SESSION_SECRET || '').length >= 32;
+    console.log('Staff origin: '+(originValid ? staffOrigin : 'INVALID (set STAFF_ORIGIN=https://smarttechllc.am)'));
+    console.log('Session secret: '+(secretValid ? 'OK' : 'MISSING/SHORT (run npm run env:prepare)'));
+    const [tableRows] = await s.db().query('SHOW TABLES');
+    const existing = new Set(tableRows.map(r => Object.values(r)[0]));
+    const requiredTables = ['st_staff','st_audit','st_documents','st_inbox','st_members','st_media'];
+    const missingTables = requiredTables.filter(t => !existing.has(t));
+    if (missingTables.length) {
+      console.log('Missing tables: '+missingTables.join(', ')+' (run npm run db -- migrate)');
+      return;
+    }
+    console.log('Staff tables: OK');
+    const [[counts]] = await s.db().query("SELECT COUNT(*) AS total, SUM(privilege != 'disabled') AS active, SUM(privilege = 'owner') AS owners FROM st_staff");
+    const active = Number(counts?.active || 0);
+    const owners = Number(counts?.owners || 0);
+    console.log('Staff accounts: '+active+' active ('+owners+' owner)'+(active === 0 ? ' — run npm run db -- owner' : ''));
     return;
   }
   if (command === 'export-public') {
@@ -42,7 +61,7 @@ async function run(command, file) {
   if (command === 'migrate') return migrate();
   if (command === 'verify') return console.log(Object.keys((await s.payload()).collections));
   if (command === 'owner') {
-    const email = process.env.ST_OWNER_EMAIL?.toLowerCase();
+    const email = process.env.ST_OWNER_EMAIL?.trim().toLowerCase();
     s.check(email && /^[^\s@]+@[^\s@]+$/.test(email));
     const hash = await s.passwordHash(process.env.ST_OWNER_PASSWORD);
     return s.transaction(async c => {
@@ -50,7 +69,29 @@ async function run(command, file) {
       await s.audit(c,email,'bootstrap',email);
     });
   }
-  if (command !== 'import') throw Error('Use migrate, import [reviewed.json], verify or owner');
+  if (command === 'reset-owner') {
+    const email = process.env.ST_OWNER_EMAIL?.trim().toLowerCase();
+    s.check(email && /^[^\s@]+@[^\s@]+$/.test(email));
+    const hash = await s.passwordHash(process.env.ST_OWNER_PASSWORD);
+    return s.transaction(async c => {
+      const [result] = await c.execute("UPDATE st_staff SET password_hash=?, generation=generation+1 WHERE email=? AND privilege='owner'",[hash,email]);
+      s.check(result.affectedRows === 1, 404);
+      await s.audit(c,email,'reset-owner',email);
+    });
+  }
+  if (command === 'migrate-images') {
+    const { migrateImages } = require('./migrate-images-to-mysql.cjs');
+    const flags = new Set(process.argv.slice(3));
+    const summary = await migrateImages({
+      dryRun: flags.has('--dry-run'),
+      allLocal: !flags.has('--referenced-only'),
+      includeSupabase: !flags.has('--no-supabase')
+    });
+    console.log(JSON.stringify(summary, null, 2));
+    if (summary.failed.length) throw Error('Image migration finished with ' + summary.failed.length + ' failure(s)');
+    return;
+  }
+  if (command !== 'import') throw Error('Use check, migrate, import [reviewed.json], migrate-images, verify, owner or reset-owner');
   const data = file ? JSON.parse(fs.readFileSync(file,'utf8')) : {};
   const docs = s.seed();
   if (file) s.check(data.collections && Object.keys(data.collections).length);

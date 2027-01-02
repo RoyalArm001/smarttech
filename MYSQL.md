@@ -19,6 +19,17 @@ Keep the existing release and its environment intact. Back up MySQL, PostgreSQL,
 
 Public accounts, profile edits, avatars, existing storage URLs and password authentication still require Supabase. The staff console edits JSON collections, including new articles with unique lowercase slugs, existing publication slugs and localized SEO title and description. Media accepts hosted links or JPEG, PNG and WebP uploads converted to WebP. Paste the returned path into the desired document. Existing Storage files and public account passwords remain in Supabase.
 
+## Migrating all images into MySQL (`st_media`)
+
+After `npm run db -- migrate` and `npm run db -- import`, run the idempotent image migration script to convert and store all local (`img/`, `src/assets/`), referenced remote, and configured Supabase Storage images into MySQL `st_media` as WebP and rewrite `st_documents` references to `/media/<uuid>.webp` (preserving `https://smarttechllc.am/media/<uuid>.webp` for `ogImage`):
+
+```bash
+npm run migrate:images -- --dry-run
+npm run migrate:images
+```
+
+Use `--no-supabase` to migrate only local/document images without querying Supabase Storage, or `--referenced-only` to migrate only images referenced in `st_documents`. Enable `PUBLIC_CONTENT_SOURCE=mysql` and restart Passenger so `/media/<uuid>.webp` serves directly from MySQL.
+
 ## Versioned cPanel updates
 
 The public /login uses existing Supabase accounts. The staff entry /sysadmin uses st_staff. Sign in with a full email or its unique part before @ and the staff password. Use the full email if the short login is ambiguous. Existing installations with staff accounts do not need to run the owner command again. Use npm run db -- check for a read-only connection check, then npm run db -- verify to check required content. Only enable PUBLIC_CONTENT_SOURCE=mysql after verifying the reviewed import. Restart Passenger after changing .env. The staff editor can upload an image, publish it in the album and optionally attach it to a three-language post. Uploads are public by URL immediately. Changes to content need no Git command.

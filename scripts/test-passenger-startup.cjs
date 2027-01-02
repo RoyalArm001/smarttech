@@ -43,6 +43,9 @@ test('server.js starts once when loaded by a simulated Passenger loader', async 
     assert.equal((await get(web,'/sysadmin/src/sections/profile/sign-in.js')).status,200);
     assert.equal((await get(web,'/sysadmin/session')).status,401);
     assert.equal((await get(web,'/sysadmin/inbox')).status,401);
+    const wwwSysadmin = await get('www.'+web,'/sysadmin');
+    assert.equal(wwwSysadmin.status,301);
+    assert.equal(wwwSysadmin.location,'https://smarttechllc.am/sysadmin');
     assert.equal((await get('other.test','/sysadmin',{'x-forwarded-host':web})).status,404);
     assert.equal((await get(staff,'/')).status,503);
     assert.match((await get(web,'/login',{'x-forwarded-host':staff})).body,/data-account="public"/);

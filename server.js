@@ -54,28 +54,7 @@ const bundledContent = require("./lib/bundled-content");
 const projectStages = require("./src/core/namespace");
 const cmsPublish = require("./lib/cms-publish");
 
-function parseEnvLine(line) {
-  const trimmed = String(line || "").trim();
-  if (!trimmed || trimmed.startsWith("#")) return null;
-  const equalsIndex = trimmed.indexOf("=");
-  if (equalsIndex <= 0) return null;
-  const key = trimmed.slice(0, equalsIndex).trim();
-  let value = trimmed.slice(equalsIndex + 1).trim();
-  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) return null;
-  if ((value.startsWith("\"") && value.endsWith("\"")) || (value.startsWith("'") && value.endsWith("'"))) {
-    value = value.slice(1, -1);
-  }
-  return { key, value };
-}
-
-function loadEnvFile(filePath) {
-  if (!fs.existsSync(filePath)) return;
-  fs.readFileSync(filePath, "utf8").split(/\r?\n/).forEach((line) => {
-    const parsed = parseEnvLine(line);
-    if (!parsed || process.env[parsed.key]) return;
-    process.env[parsed.key] = parsed.value;
-  });
-}
+const { loadEnvFile } = require("./lib/load-env");
 
 function envValue(names, fallback) {
   for (const name of names) {
@@ -116,6 +95,20 @@ loadEnvFile(path.resolve(rootDir, ".env.local"));
 const mysqlMode = process.env.PUBLIC_CONTENT_SOURCE === 'mysql';
 const mysqlStore = require('./lib/mysql-store');
 const app = express();
+app.disable("x-powered-by");
+if (process.env.SMARTTECH_TRUST_PROXY) {
+  const proxy = process.env.SMARTTECH_TRUST_PROXY.trim();
+  app.set("trust proxy", /^\d+$/.test(proxy) ? Number(proxy) : proxy);
+}
+app.use((request, response, next) => {
+  if (!['GET', 'HEAD'].includes(request.method)) return next();
+  const host = String(request.headers.host || "").split(":")[0].toLowerCase();
+  if (host === "www.smarttechllc.am") {
+    const target = new URL(request.originalUrl, "https://smarttechllc.am");
+    return response.redirect(301, target.toString());
+  }
+  next();
+});
 require('./lib/staff-app').mount(app, process.env.STAFF_ORIGIN, process.env.SESSION_SECRET);
 app.use(require('./lib/disabled-admin'));
 app.use(httpCompression.expressCompressionMiddleware);
@@ -305,12 +298,7 @@ const mimeTypes = {
   ".xml": "application/xml; charset=utf-8"
 };
 
-app.disable("x-powered-by");
-
-if (process.env.SMARTTECH_TRUST_PROXY) {
-  const proxy = process.env.SMARTTECH_TRUST_PROXY;
-  app.set("trust proxy", /^\d+$/.test(proxy) ? Number(proxy) : proxy);
-}
+// Trust proxy and x-powered-by are configured before mounting staff routes.
 
 const userSessionCookie = "smarttech_user";
 let geminiClientApiKey = "";
@@ -1886,9 +1874,13 @@ app.get("/sitemap.xml", publicApiLimiter, async (request, response) => {
 if (appMode.isWebEnabled()) {
 if (mysqlMode) app.get('/media/:id', async (request,response)=>{
   if (!/^[a-f0-9-]{36}\.webp$/.test(request.params.id)) return response.sendStatus(404);
-  const [[row]] = await mysqlStore.db().execute('SELECT image FROM st_media WHERE id=?',[request.params.id.slice(0,36)]);
-  if (!row) return response.sendStatus(404);
-  response.set('Cache-Control','public, max-age=31536000, immutable').type('image/webp').send(row.image);
+  try {
+    const [[row]] = await mysqlStore.db().execute('SELECT image FROM st_media WHERE id=?',[request.params.id.slice(0,36)]);
+    if (!row) return response.sendStatus(404);
+    response.set('Cache-Control','public, max-age=31536000, immutable').type('image/webp').send(row.image);
+  } catch {
+    response.sendStatus(503);
+  }
 });
 
 app.get("/api/album", publicApiLimiter, async (request, response) => {

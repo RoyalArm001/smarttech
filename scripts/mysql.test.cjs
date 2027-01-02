@@ -130,7 +130,79 @@ test('staff login accepts unique names and email and enforces session permission
   assert.equal((await login({login:'editor'})).status,401);
   assert.equal((await login({login:'editor@other.test'})).status,401);
   assert.equal((await login({login:email})).status,204);
+  assert.equal((await login({login:' Editor@Example.Test '})).status,204);
   assert.equal((await login({email})).status,204);
+});
+
+test('staff login handles proxy headers, trailing origin slash, malformed hashes and expanded DB error codes',async t=>{
+  const log = t.mock.method(console,'error',()=>{});
+  const password = crypto.randomBytes(20).toString('hex');
+  const badRow = {email:'broken@example.test',password_hash:'malformed-no-colon',privilege:'editor',generation:1};
+  let mode = 'malformed';
+  t.mock.method(store,'db',()=>({execute:async sql=>{
+    if (sql.startsWith('INSERT INTO st_audit')) return [];
+    if (mode === 'malformed') return [[badRow]];
+    throw Object.assign(Error('denied'),{code:'ER_DBACCESS_DENIED_ERROR',errno:1044});
+  }}));
+  const app = require('express')();
+  app.set('trust proxy', 1);
+  staffApp.mount(app, 'https://smarttechllc.am/', secret);
+  const server = app.listen(0,'127.0.0.1');
+  await new Promise(resolve=>server.once('listening',resolve));
+  t.after(()=>server.close());
+  const http = require('node:http');
+  const send = (method, route, headers, body) => new Promise((resolve,reject)=>{
+    const req = http.request({hostname:'127.0.0.1',port:server.address().port,method,path:route,headers},res=>{
+      let data=''; res.on('data',c=>data+=c); res.on('end',()=>resolve({status:res.statusCode,body:data}));
+    });
+    req.on('error',reject);
+    if (body) req.write(body);
+    req.end();
+  });
+  // Spoofed X-Forwarded-Host must still be rejected even with trust proxy enabled.
+  const spoofed = await send('GET','/sysadmin',{host:'evil.example','x-forwarded-host':'smarttechllc.am'});
+  assert.equal(spoofed.status,404);
+  // Trailing slash in STAFF_ORIGIN must still mount /sysadmin.
+  const page = await send('GET','/sysadmin',{host:'smarttechllc.am','x-forwarded-for':'203.0.113.10'});
+  assert.equal(page.status,200);
+  // Malformed password hash must fail closed with 401 and no express-rate-limit ValidationError logs.
+  const r1 = await send('POST','/sysadmin/login',{
+    host:'smarttechllc.am',origin:'https://smarttechllc.am','content-type':'application/json','x-forwarded-for':'203.0.113.10'
+  },JSON.stringify({login:'broken@example.test',password}));
+  assert.equal(r1.status,401);
+  assert.equal(log.mock.calls.length,0);
+  // ER_DBACCESS_DENIED_ERROR must be reported cleanly (not UNEXPECTED).
+  mode = 'dbaccess';
+  const r2 = await send('POST','/sysadmin/login',{
+    host:'smarttechllc.am',origin:'https://smarttechllc.am','content-type':'application/json','x-forwarded-for':'203.0.113.11'
+  },JSON.stringify({login:'broken@example.test',password}));
+  assert.equal(r2.status,503);
+  assert.deepEqual(log.mock.calls.at(-1).arguments,['[staff-login]','lookup','ER_DBACCESS_DENIED_ERROR']);
+});
+
+test('loadEnvFile parses BOM, export prefix, quotes, unquoted # passwords and inline comments consistently',()=>{
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const {parseEnvLine, loadEnvFile} = require('../lib/load-env');
+  assert.deepEqual(parseEnvLine('\uFEFFDB_HOST=localhost # local db'),{key:'DB_HOST',value:'localhost'});
+  assert.deepEqual(parseEnvLine('export DB_USER=smarttech_user'),{key:'DB_USER',value:'smarttech_user'});
+  assert.deepEqual(parseEnvLine('DB_PASSWORD="pass#123" # quoted'),{key:'DB_PASSWORD',value:'pass#123'});
+  assert.deepEqual(parseEnvLine("DB_PASSWORD='raw#456'"),{key:'DB_PASSWORD',value:'raw#456'});
+  assert.deepEqual(parseEnvLine('DB_PASSWORD=unquoted#789'),{key:'DB_PASSWORD',value:'unquoted#789'});
+  const tmp = path.join(os.tmpdir(),'st-load-env-'+process.pid+'.env');
+  fs.writeFileSync(tmp,'\uFEFFST_TEST_A=fromfile\nST_TEST_B=fromfile\n','utf8');
+  process.env.ST_TEST_A = '   ';
+  process.env.ST_TEST_B = 'existing';
+  try {
+    loadEnvFile(tmp);
+    assert.equal(process.env.ST_TEST_A,'fromfile');
+    assert.equal(process.env.ST_TEST_B,'existing');
+  } finally {
+    delete process.env.ST_TEST_A;
+    delete process.env.ST_TEST_B;
+    fs.unlinkSync(tmp);
+  }
 });
 
 test('empty local database migration, authentication, publication, role revocation and inbox',
@@ -215,6 +287,84 @@ test('empty local database migration, authentication, publication, role revocati
     assert.equal((await owner('/session')).status,401);
     assert.equal((await store.db().query("SELECT id FROM st_audit WHERE action_name='publish' AND target='company'"))[0].length,1);
   });
+
+test('image migration converts local/remote assets to deterministic st_media rows and rewrites st_documents idempotently',async()=>{
+  const migrator = require('./migrate-images-to-mysql.cjs');
+  assert.equal(migrator.isImageReference('/img/smart-tech.png'),true);
+  assert.equal(migrator.isImageReference('/src/assets/brand/logo-smarttech.svg'),true);
+  assert.equal(migrator.isImageReference('https://aoeqjlvtncxblkhvqmeu.supabase.co/storage/v1/object/public/project-images/a.jpg'),true);
+  assert.equal(migrator.isImageReference('/media/12345678-1234-5234-8234-1234567890ab.webp'),false);
+  assert.equal(migrator.isImageReference('https://smarttechllc.am/projects'),false);
+
+  const seed = store.seed();
+  const docs = new Map([
+    ['company', { body: { ...seed.company, logo: '/src/assets/brand/logo-smarttech.svg', heroImage: '/img/smart-tech.png' }, revision: 1 }],
+    ['seoArticles', { body: seed.seoArticles.map((a, i) => i === 0 ? { ...a, ogImage: 'https://smarttechllc.am/img/smart-tech.png' } : a), revision: 1 }],
+    ['photos', { body: [{ id: 'p1', image: '/img/smart-tech.png', title: 'Brand' }], revision: 1 }]
+  ]);
+  const media = new Map();
+  const audits = [];
+  const fakeDb = {
+    async query(sql) {
+      if (sql.startsWith('SELECT name, body, revision FROM st_documents')) {
+        return [[...docs.entries()].map(([name, v]) => ({ name, body: JSON.stringify(v.body), revision: v.revision }))];
+      }
+      if (sql.startsWith('SELECT id FROM st_media')) {
+        return [[...media.keys()].map(id => ({ id }))];
+      }
+      throw new Error('Unexpected query: ' + sql);
+    },
+    async execute(sql, params) {
+      if (sql.startsWith('INSERT IGNORE INTO st_media')) {
+        if (!media.has(params[0])) media.set(params[0], params[1]);
+        return [{ affectedRows: 1 }];
+      }
+      if (sql.startsWith('UPDATE st_documents SET body')) {
+        const cur = docs.get(params[1]);
+        docs.set(params[1], { body: JSON.parse(params[0]), revision: cur.revision + 1 });
+        return [{ affectedRows: 1 }];
+      }
+      if (sql.startsWith('INSERT INTO st_audit')) {
+        audits.push(params);
+        return [{ affectedRows: 1 }];
+      }
+      throw new Error('Unexpected execute: ' + sql);
+    }
+  };
+  const fakeConvert = async (buf) => Buffer.concat([Buffer.from('WEBP:'), buf.subarray(0, 32)]);
+
+  // Dry run must not write media or documents.
+  const dry = await migrator.migrateImages({
+    dryRun: true, allLocal: false, includeSupabase: false,
+    db: fakeDb, transaction: work => work(fakeDb), convert: fakeConvert
+  });
+  assert.equal(dry.failed.length, 0);
+  assert.equal(media.size, 0);
+  assert.equal(audits.length, 0);
+  assert.ok(dry.insertedMedia >= 2);
+
+  // Real run writes deduplicated media and rewrites docs (keeping https://smarttechllc.am on ogImage).
+  const first = await migrator.migrateImages({
+    dryRun: false, allLocal: false, includeSupabase: false,
+    db: fakeDb, transaction: work => work(fakeDb), convert: fakeConvert
+  });
+  assert.equal(first.failed.length, 0);
+  assert.equal(media.size, first.insertedMedia);
+  assert.match(docs.get('company').body.logo, /^\/media\/[a-f0-9-]{36}\.webp$/);
+  assert.match(docs.get('company').body.heroImage, /^\/media\/[a-f0-9-]{36}\.webp$/);
+  assert.equal(docs.get('photos').body[0].image, docs.get('company').body.heroImage);
+  assert.equal(docs.get('seoArticles').body[0].ogImage, 'https://smarttechllc.am' + docs.get('company').body.heroImage);
+  assert.equal(audits.length, first.updatedDocuments.length);
+
+  // Second run is a clean idempotent no-op.
+  const second = await migrator.migrateImages({
+    dryRun: false, allLocal: false, includeSupabase: false,
+    db: fakeDb, transaction: work => work(fakeDb), convert: fakeConvert
+  });
+  assert.equal(second.insertedMedia, 0);
+  assert.equal(second.updatedDocuments.length, 0);
+  assert.equal(second.failed.length, 0);
+});
 
 test('mail composition with a local stream transport',async()=>{
   const mail=require('nodemailer').createTransport({streamTransport:true,buffer:true});

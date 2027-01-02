@@ -1,5 +1,4 @@
 'use strict';
-const fs = require('node:fs');
 const path = require('node:path');
 const {isDeepStrictEqual} = require('node:util');
 const store = require('../lib/mysql-store');
@@ -47,8 +46,7 @@ async function checkAdmin(get = fetch, read = store.payload) {
 }
 module.exports = checkAdmin;
 if (require.main === module) {
-  const file=path.resolve(__dirname,'../.env');
-  if (fs.existsSync(file)) process.loadEnvFile(file);
+  require('../lib/load-env').loadEnvFile(path.resolve(__dirname,'../.env'));
   checkAdmin().then(checks=>{
     for (const {label,ok,hint} of checks) console.log(ok?'OK':'FAIL',label,hint||'');
     if (checks.some(check=>!check.ok)) process.exitCode=1;
