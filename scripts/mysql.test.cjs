@@ -28,6 +28,8 @@ test('seed, localized SEO, invalid publication data and password hashing',async(
   assert.throws(()=>store.validate('company',{logo:'javascript:alert(1)'}));
   assert.throws(()=>store.validate('photos',[{image:'data:text/html,hello'}]));
   assert.throws(()=>staffApp(origin,'short'));
+  assert.throws(()=>staffApp(origin,'a'.repeat(40)));
+  await assert.rejects(()=>store.passwordHash('1'.repeat(20)));
   const hash=await store.passwordHash(secret);
   assert.equal(await store.passwordHash(secret,hash.split(':')[0]),hash);
   assert.notEqual(await store.passwordHash(secret),hash);
@@ -117,6 +119,8 @@ test('staff login accepts unique names and email and enforces session permission
   assert.equal(result.status,204);
   const cookie = result.headers.get('set-cookie').split(';')[0];
   assert.match(result.headers.get('set-cookie'),/Path=\/sysadmin; .*HttpOnly; Secure; SameSite=Strict/);
+  assert.match(cookie,/^__Secure-smarttech-staff=v2\./);
+  assert.equal(cookie.includes('editor'),false);
   const panel = await (await call('')).text();
   assert.match(panel,/src="\/sysadmin\/console\.js"/);
   assert.match(panel,/src="\/sysadmin\/cms-editor\.js"/);
@@ -539,6 +543,64 @@ test('owner-only /updates endpoints enforce RBAC, policy persistence, apply, res
   allowApply = false;
   const blockedApply = await owner('/updates/apply','POST',{});
   assert.equal(blockedApply.status,409);
+});
+
+test('staff cryptography uses HKDF-SHA256, AES-256-GCM AAD binding and tamper-evident update policy',async t=>{
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const staffCrypto = require('../lib/staff-crypto');
+  const { createReleaseManager } = require('../lib/release-manager');
+  const { keygen, encryptBuffer, verify } = require('./backup-crypto.cjs');
+
+  assert.throws(()=>staffCrypto.assertStrongSecret('short'));
+  assert.throws(()=>staffCrypto.assertStrongSecret('x'.repeat(64)));
+
+  const cipherMain = staffCrypto.createSessionCipher(secret,'https://smarttechllc.am/sysadmin:staff-session-v2');
+  const cipherSub = staffCrypto.createSessionCipher(secret,'https://sysadmin.smarttechllc.am:staff-session-v2');
+  const sealed = cipherMain.seal(['owner@smarttechllc.am',1,Date.now()+60000,'nonce-1']);
+  assert.ok(sealed.startsWith('v2.'));
+  assert.equal(sealed.includes('owner'),false);
+  assert.equal(cipherMain.open(sealed)[0],'owner@smarttechllc.am');
+  assert.equal(cipherSub.open(sealed),null);
+  const parts = sealed.split('.');
+  parts[2] = parts[2].slice(0,-1) + (parts[2].endsWith('A') ? 'B' : 'A');
+  assert.equal(cipherMain.open(parts.join('.')),null);
+
+  const csrf = cipherMain.csrfToken(sealed);
+  assert.equal(cipherMain.verifyCsrf(sealed,csrf),true);
+  assert.equal(cipherMain.verifyCsrf(sealed,csrf.slice(0,-1)+'X'),false);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'st-crypto-policy-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const prevSecret = process.env.SESSION_SECRET;
+  process.env.SESSION_SECRET = secret;
+  try {
+    const mgr = createReleaseManager({root:dir});
+    const saved = mgr.setPolicy(true,'owner@smarttechllc.am');
+    assert.equal(saved.autoUpdate,true);
+    assert.equal(mgr.getPolicy().integrityOk,true);
+    const pFile = path.join(dir,'admin','data','update-policy.json');
+    const raw = JSON.parse(fs.readFileSync(pFile,'utf8'));
+    raw.autoUpdate = false;
+    fs.writeFileSync(pFile,JSON.stringify(raw));
+    const tampered = mgr.getPolicy();
+    assert.equal(tampered.integrityOk,false);
+    assert.equal(tampered.autoUpdate,false);
+  } finally {
+    if (prevSecret === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = prevSecret;
+  }
+
+  const keyFile = path.join(dir,'backup.key');
+  const outEnc = path.join(dir,'db.json.enc');
+  await keygen(keyFile);
+  const payload = Buffer.from(JSON.stringify({ ok: true }));
+  await encryptBuffer(payload, outEnc, keyFile);
+  assert.deepEqual(await verify(outEnc, keyFile), {
+    bytes: payload.length,
+    sha256: crypto.createHash('sha256').update(payload).digest('hex')
+  });
 });
 
 test('mail composition with a local stream transport',async()=>{

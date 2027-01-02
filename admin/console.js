@@ -36,8 +36,15 @@
     return true;
   }
 
+  function safePreviewUrl(url) {
+    var text = String(url || "").trim();
+    if (/^\/(?!\/)/.test(text) || /^(?:img|src)\//.test(text) || /^https:\/\//i.test(text)) return text;
+    return "";
+  }
+
   function mediaPreviewUrl(url) {
-    var text = String(url || "");
+    var text = safePreviewUrl(url);
+    if (!text) return "";
     if (base && text.indexOf("/media/") === 0) return base + text;
     return text;
   }
@@ -759,7 +766,7 @@
     var role = el("session-state");
     var expiry = el("session-expiry");
     if (actor && state.session.actor) actor.textContent = state.session.actor;
-    if (role && state.session.role) role.textContent = "● " + state.session.role;
+    if (role && state.session.role) role.textContent = "● " + state.session.role + " · AES-256-GCM";
     if (expiry && state.session.expiresAt) expiry.textContent = "Մինչև " + new Date(state.session.expiresAt).toLocaleTimeString("hy-AM");
 
     var isSupportOnly = state.session.role === "support";

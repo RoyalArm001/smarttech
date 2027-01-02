@@ -3,6 +3,7 @@
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs');
 const path=require('node:path');
+const crypto=require('node:crypto');
 // A standalone cPanel copy can bootstrap a checkout that predates the updater.
 const standalone=require.main===module && process.argv[3]==='--from-cwd';
 const root=standalone ? process.cwd() : path.resolve(__dirname,'..');
@@ -24,9 +25,20 @@ const pending=path.join(tmp,'.smarttech-restart-pending');
 const restart=path.join(tmp,'restart.txt');
 const policyFile=path.join(root,'admin','data','update-policy.json');
 function isCronPaused() {
+  if (fs.lstatSync(policyFile,{throwIfNoEntry:false})?.isSymbolicLink()) return true;
   if (!fs.existsSync(policyFile)) return false;
-  try { return JSON.parse(fs.readFileSync(policyFile,'utf8'))?.autoUpdate === false; }
-  catch { return false; }
+  try {
+    const parsed=JSON.parse(fs.readFileSync(policyFile,'utf8'));
+    const secret=process.env.SESSION_SECRET;
+    if (typeof parsed?.sig==='string' && typeof secret==='string' && secret.length>=32 && new Set(secret).size>=8) {
+      const key=Buffer.from(crypto.hkdfSync('sha256',Buffer.from(secret,'utf8'),Buffer.from('smarttech-hkdf-v1','utf8'),Buffer.from('staff-policy-hmac-sha256-v1','utf8'),32));
+      const canonical=JSON.stringify({autoUpdate:Boolean(parsed.autoUpdate),updatedAt:parsed.updatedAt||null,updatedBy:parsed.updatedBy||null});
+      const expected=crypto.createHmac('sha256',key).update(canonical).digest('base64url');
+      if (expected.length!==parsed.sig.length || !crypto.timingSafeEqual(Buffer.from(expected),Buffer.from(parsed.sig))) return true;
+    }
+    return parsed?.autoUpdate === false;
+  }
+  catch { return true; }
 }
 function isPanelLockActive() {
   try {

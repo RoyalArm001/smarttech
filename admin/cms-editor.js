@@ -217,11 +217,13 @@
   }
 
   function previewUrl(url) {
+    var text = String(url || "").trim();
+    if (!(/^\/(?!\/)/.test(text) || /^(?:img|src)\//.test(text) || /^https:\/\//i.test(text))) return "";
     var api = staffApi();
     if (api && typeof api.mediaPreviewUrl === "function") {
-      return api.mediaPreviewUrl(url);
+      return api.mediaPreviewUrl(text);
     }
-    return String(url || "");
+    return text;
   }
 
   function requestJson(url, options) {

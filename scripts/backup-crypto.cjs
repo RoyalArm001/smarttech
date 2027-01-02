@@ -74,7 +74,24 @@ async function verify(file, keyFile = process.env.BACKUP_KEY_FILE) {
     return { bytes, sha256: hash.digest('hex') };
   } finally { await handle.close(); key.fill(0); }
 }
-module.exports = { keygen, encrypt, verify };
+async function encryptBuffer(plaintext, destination, keyFile = process.env.BACKUP_KEY_FILE) {
+  if (!destination.endsWith('.enc')) throw new Error('Encrypted archives must use .enc.');
+  const key = await loadKey(keyFile);
+  const nonce = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, nonce);
+  const header = Buffer.concat([MAGIC, nonce]);
+  cipher.setAAD(header);
+  const handle = await fsp.open(destination, 'wx', 0o600);
+  try {
+    const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+    await handle.write(Buffer.concat([header, encrypted, cipher.getAuthTag()]));
+  } catch (error) {
+    await handle.close();
+    await fsp.unlink(destination).catch(() => {});
+    throw error;
+  } finally { await handle.close(); key.fill(0); }
+}
+module.exports = { keygen, encrypt, encryptBuffer, verify };
 if (require.main === module) {
   (async () => {
     const [command, source, destination] = process.argv.slice(2);

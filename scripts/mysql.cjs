@@ -33,9 +33,10 @@ async function run(command, file) {
     console.log('MySQL connected. Public MySQL mode: '+(process.env.PUBLIC_CONTENT_SOURCE==='mysql'?'on':'off'));
     const staffOrigin = String(process.env.STAFF_ORIGIN || '').trim().replace(/\/+$/, '');
     const originValid = staffOrigin === 'https://smarttechllc.am' || staffOrigin === 'https://sysadmin.smarttechllc.am';
-    const secretValid = (process.env.SESSION_SECRET || '').length >= 32;
+    const sec = process.env.SESSION_SECRET || '';
+    const secretValid = sec.length >= 32 && new Set(sec).size >= 8;
     console.log('Staff origin: '+(originValid ? staffOrigin : 'INVALID (set STAFF_ORIGIN=https://smarttechllc.am)'));
-    console.log('Session secret: '+(secretValid ? 'OK' : 'MISSING/SHORT (run npm run env:prepare)'));
+    console.log('Session secret: '+(secretValid ? 'OK (HKDF-SHA256 + AES-256-GCM)' : 'MISSING/WEAK (run npm run env:prepare)'));
     const [tableRows] = await s.db().query('SHOW TABLES');
     const existing = new Set(tableRows.map(r => Object.values(r)[0]));
     const requiredTables = ['st_staff','st_audit','st_documents','st_inbox','st_members','st_media'];
@@ -91,7 +92,25 @@ async function run(command, file) {
     if (summary.failed.length) throw Error('Image migration finished with ' + summary.failed.length + ' failure(s)');
     return;
   }
-  if (command !== 'import') throw Error('Use check, migrate, import [reviewed.json], migrate-images, verify, owner or reset-owner');
+  if (command === 'backup') {
+    s.check(file && path.isAbsolute(file) && file.endsWith('.enc'));
+    const { encryptBuffer } = require('./backup-crypto.cjs');
+    const [documents] = await s.db().query('SELECT name, body, revision FROM st_documents ORDER BY name');
+    const [staff] = await s.db().query('SELECT email, privilege, generation FROM st_staff ORDER BY email');
+    const [members] = await s.db().query('SELECT id, username, blocked FROM st_members ORDER BY id');
+    const [inbox] = await s.db().query('SELECT id, body, handled, created_at FROM st_inbox ORDER BY created_at, id');
+    const snapshot = Buffer.from(JSON.stringify({
+      version: 1,
+      createdAt: new Date().toISOString(),
+      documents: documents.map(r => ({ ...r, body: s.decode(r.body) })),
+      staff,
+      members,
+      inbox: inbox.map(r => ({ ...r, body: s.decode(r.body) }))
+    }, null, 2));
+    await encryptBuffer(snapshot, file, process.env.BACKUP_KEY_FILE);
+    return;
+  }
+  if (command !== 'import') throw Error('Use check, migrate, import [reviewed.json], migrate-images, backup </abs/path.enc>, verify, owner or reset-owner');
   const data = file ? JSON.parse(fs.readFileSync(file,'utf8')) : {};
   const docs = s.seed();
   if (file) s.check(data.collections && Object.keys(data.collections).length);
