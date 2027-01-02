@@ -258,8 +258,8 @@ seoArticles.articles.forEach(function (article) {
   pageShellAliases["blog/" + article.slug] = "article.html";
 });
 
-function writeSeoBundles() {
-  const bundle = [
+function seoBundleScriptText() {
+  return [
     "(function (window) {",
     "  window.SmartTechSeoLandings = " + JSON.stringify(seoLandings.landingPages) + ";",
     "  window.SmartTechSeoArticles = " + JSON.stringify(seoArticles.articles) + ";",
@@ -267,17 +267,6 @@ function writeSeoBundles() {
     "})(window);",
     ""
   ].join("\n");
-  const bundlePath = path.resolve(rootDir, "src/content/seo-bundles.js");
-  fs.mkdirSync(path.dirname(bundlePath), { recursive: true });
-  fs.writeFileSync(bundlePath, bundle);
-}
-
-{
-  try {
-    writeSeoBundles();
-  } catch (error) {
-    console.warn("SEO bundle generation skipped:", error && error.message);
-  }
 }
 
 function resolvePagesDir() {
@@ -1867,6 +1856,11 @@ if (appMode.isWebEnabled()) require('./lib/project-seo-routes')(app, async () =>
 });
 
 if (appMode.isWebEnabled()) require('./lib/publication-routes')(app, mysqlMode ? mysqlStore.payload : null);
+
+app.get("/src/content/seo-bundles.js", (request, response, next) => {
+  if (mysqlMode) return next();
+  response.set("Cache-Control", "no-store").type("application/javascript").send(seoBundleScriptText());
+});
 
 app.get("/robots.txt", publicApiLimiter, (request, response) => {
   response.setHeader("Content-Type", "text/plain; charset=utf-8");
