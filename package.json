@@ -1,6 +1,6 @@
 {
   "name": "smarttech-site",
-  "version": "1.1.5",
+  "version": "1.6",
   "private": true,
   "type": "commonjs",
   "scripts": {
@@ -10,6 +10,7 @@
     "env:prepare": "node scripts/prepare-env.cjs",
     "db": "node scripts/mysql.cjs",
     "migrate:images": "node scripts/migrate-images-to-mysql.cjs",
+    "migrate:all": "node scripts/migrate-all-to-mysql.cjs",
     "check:admin": "node scripts/check-admin.cjs",
     "test:mysql": "node --test scripts/mysql.test.cjs",
     "start": "node new-start.js",

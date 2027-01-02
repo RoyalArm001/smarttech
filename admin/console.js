@@ -461,16 +461,21 @@
         membersList.innerHTML = '<p class="admin-empty">Կայքի անդամներ դեռ գրանցված չեն։</p>';
       } else {
         membersList.innerHTML = state.membersList.map(function (member) {
+          var label = member.full_name || member.username || member.email || member.id;
           return '<article class="admin-user-card">' +
-            '<span class="admin-user-avatar">' + escapeHtml(String(member.username || member.id || "U").charAt(0).toUpperCase()) + '</span>' +
+            (member.avatar_url
+              ? '<img src="' + escapeHtml(mediaPreviewUrl(member.avatar_url)) + '" alt="" loading="lazy">'
+              : '<span class="admin-user-avatar">' + escapeHtml(String(label).charAt(0).toUpperCase()) + '</span>') +
             '<div class="admin-user-main">' +
-              '<div class="admin-user-title"><strong>' + escapeHtml(member.username || member.id) + '</strong><span>' + (member.blocked ? "Blocked" : "Active") + '</span></div>' +
-              '<small>ID՝ ' + escapeHtml(member.id) + '</small>' +
+              '<div class="admin-user-title"><strong>' + escapeHtml(label) + '</strong><span>' + escapeHtml(member.role || "member") + '</span><span>' + (member.blocked ? "Blocked" : "Active") + '</span></div>' +
+              '<small>Login՝ ' + escapeHtml(member.email || "-") + ' · /profile/' + escapeHtml(member.username || "-") + (member.employee_id ? ' · թիմ՝ ' + escapeHtml(member.employee_id) : '') + '</small>' +
             '</div>' +
             '<div class="admin-user-actions">' +
+              '<button type="button" class="admin-btn-secondary" data-edit-member="' + escapeHtml(member.id) + '">Խմբագրել</button>' +
               '<button type="button" class="admin-btn-secondary" data-toggle-member="' + escapeHtml(member.id) + '" data-blocked="' + (member.blocked ? "1" : "0") + '">' +
                 (member.blocked ? "Ապաարգելափակել" : "Արգելափակել") +
               '</button>' +
+              '<button type="button" class="admin-btn-secondary admin-btn-danger" data-delete-member="' + escapeHtml(member.id) + '">Ջնջել</button>' +
             '</div>' +
           '</article>';
         }).join("");
@@ -478,10 +483,27 @@
     }
   }
 
+  function renderMemberTeamOptions(team) {
+    var select = el("member-employee-id");
+    if (!select) return;
+    var selected = select.value;
+    var items = Array.isArray(team) ? team : [];
+    select.innerHTML = '<option value="">— Կապված չէ —</option>' + items.map(function (m) {
+      var label = m.fullName || m.title || m.cardTitle || m.id;
+      return '<option value="' + escapeHtml(m.id) + '"' + (selected === m.id ? " selected" : "") + '>' + escapeHtml(label + " (" + m.id + ")") + '</option>';
+    }).join("");
+  }
+
   async function loadStaff() {
-    var results = await Promise.all([api("staff"), api("members")]);
+    var results = await Promise.all([
+      api("staff"),
+      api("members"),
+      api("documents/team").catch(function () { return { body: [] }; })
+    ]);
     state.staffList = Array.isArray(results[0]) ? results[0] : [];
     state.membersList = Array.isArray(results[1]) ? results[1] : [];
+    state.teamMembers = Array.isArray(results[2] && results[2].body) ? results[2].body : [];
+    renderMemberTeamOptions(state.teamMembers);
     renderStaff();
   }
 
@@ -490,6 +512,9 @@
     var cancelBtn = el("staff-cancel");
     var staffList = el("staff-list");
     var membersList = el("members-list");
+    var memberForm = el("member-form");
+    var memberCancel = el("member-cancel");
+    var memberEmpSelect = el("member-employee-id");
 
     function resetForm() {
       if (!form) return;
@@ -499,7 +524,32 @@
       if (pw) pw.required = true;
     }
 
+    function resetMemberForm() {
+      if (!memberForm) return;
+      memberForm.reset();
+      if (el("member-id")) el("member-id").value = "";
+      if (memberCancel) memberCancel.hidden = true;
+      if (el("member-password")) el("member-password").required = true;
+    }
+
     if (cancelBtn) cancelBtn.addEventListener("click", resetForm);
+    if (memberCancel) memberCancel.addEventListener("click", resetMemberForm);
+
+    if (memberEmpSelect) {
+      memberEmpSelect.addEventListener("change", function () {
+        var found = (state.teamMembers || []).find(function (m) { return m.id === memberEmpSelect.value; });
+        if (!found) return;
+        if (el("member-username") && !el("member-username").value.trim()) {
+          el("member-username").value = String(found.id || "").toLowerCase().replace(/[^a-z0-9._-]/g, "-").slice(0, 80);
+        }
+        if (el("member-full-name") && !el("member-full-name").value.trim()) {
+          el("member-full-name").value = found.fullName || found.cardTitle || found.title || "";
+        }
+        if (el("member-email") && !el("member-email").value.trim() && found.email) {
+          el("member-email").value = found.email;
+        }
+      });
+    }
 
     if (staffList) {
       staffList.addEventListener("click", function (event) {
@@ -519,6 +569,38 @@
 
     if (membersList) {
       membersList.addEventListener("click", async function (event) {
+        var editBtn = event.target.closest("[data-edit-member]");
+        if (editBtn) {
+          var editId = editBtn.getAttribute("data-edit-member");
+          var found = state.membersList.find(function (m) { return m.id === editId; });
+          if (!found) return;
+          el("member-id").value = found.id;
+          el("member-username").value = found.username || "";
+          el("member-email").value = found.email || "";
+          el("member-full-name").value = found.full_name || "";
+          el("member-role").value = found.role || "member";
+          el("member-employee-id").value = found.employee_id || "";
+          el("member-password").value = "";
+          el("member-password").required = false;
+          if (memberCancel) memberCancel.hidden = false;
+          if (memberForm) memberForm.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+        var delBtn = event.target.closest("[data-delete-member]");
+        if (delBtn) {
+          var delId = delBtn.getAttribute("data-delete-member");
+          if (!delId || !window.confirm("Ջնջե՞լ այս անդամի հաշիվը MySQL-ից։")) return;
+          delBtn.disabled = true;
+          try {
+            await api("members/" + encodeURIComponent(delId), "DELETE");
+            await loadStaff();
+            setStatus("Անդամի հաշիվը ջնջվել է։");
+          } catch (err) {
+            delBtn.disabled = false;
+            setStatus(err.message, true);
+          }
+          return;
+        }
         var btn = event.target.closest("[data-toggle-member]");
         if (!btn) return;
         var id = btn.getAttribute("data-toggle-member");
@@ -531,6 +613,36 @@
         } catch (err) {
           btn.disabled = false;
           setStatus(err.message, true);
+        }
+      });
+    }
+
+    if (memberForm) {
+      memberForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        var id = el("member-id") ? el("member-id").value.trim() : "";
+        var body = {
+          username: el("member-username").value.trim().toLowerCase(),
+          email: el("member-email").value.trim().toLowerCase(),
+          fullName: el("member-full-name").value.trim(),
+          role: el("member-role").value,
+          employeeId: el("member-employee-id").value
+        };
+        var pw = el("member-password").value;
+        if (pw) body.password = pw;
+        var btn = memberForm.querySelector("button[type=submit]");
+        if (btn) btn.disabled = true;
+        setStatus("Պահպանվում է անդամը...");
+        try {
+          if (id) await api("members/" + encodeURIComponent(id), "PUT", body);
+          else await api("members", "POST", body);
+          resetMemberForm();
+          await loadStaff();
+          setStatus("Անդամի տվյալները պահպանված են MySQL-ում։");
+        } catch (err) {
+          setStatus(err.message, true);
+        } finally {
+          if (btn) btn.disabled = false;
         }
       });
     }
@@ -574,6 +686,13 @@
         ["Ֆայլերի վիճակ", data.gitAvailable ? (data.clean ? "Մաքուր է" : "Տեղական փոփոխություններ կան") : "Git չկա"],
         ["Վերջին վերագործարկում", data.lastRestartAt ? new Date(data.lastRestartAt).toLocaleString("hy-AM") : "Տվյալ չկա"]
       ];
+      if (data.dbStats && Array.isArray(data.dbStats.tables)) {
+        rows.push([
+          "MySQL բազա (իրական չափ)",
+          String(data.dbStats.totalMb) + " MB (" +
+            data.dbStats.tables.map(function (t) { return t.name + ": " + t.rowCount; }).join(", ") + ")"
+        ]);
+      }
       if (data.remoteChecked) {
         if (data.error) rows.push(["Հեռակա ստուգում", data.error]);
         else if (data.available) rows.push(["Հասանելի տարբերակ", data.available.tag + (data.available.version ? " (v" + data.available.version + ")" : "")]);

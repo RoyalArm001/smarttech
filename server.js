@@ -94,6 +94,7 @@ loadEnvFile(path.resolve(rootDir, ".env.local"));
 
 const mysqlMode = process.env.PUBLIC_CONTENT_SOURCE === 'mysql';
 const mysqlStore = require('./lib/mysql-store');
+const mysqlMembers = require('./lib/mysql-members');
 const app = express();
 app.disable("x-powered-by");
 if (process.env.SMARTTECH_TRUST_PROXY) {
@@ -112,7 +113,7 @@ app.use((request, response, next) => {
 require('./lib/staff-app').mount(app, process.env.STAFF_ORIGIN, process.env.SESSION_SECRET);
 app.use(require('./lib/disabled-admin'));
 app.use(httpCompression.expressCompressionMiddleware);
-app.use(require('./lib/hosting-routes')(() => require('./lib/storage-url').storageBase(runtimeSupabaseConfig().url)));
+app.use(require('./lib/hosting-routes')(() => mysqlMode ? '' : require('./lib/storage-url').storageBase(runtimeSupabaseConfig().url)));
 const requestedPort = Number(
   appMode.isAdmin()
     ? (process.env.ADMIN_PORT || process.env.PORT || 3001)
@@ -830,6 +831,9 @@ function requireAdmin(request, response, next) {
 async function getUserSession(request) {
   const cookies = parseCookies(request);
   const accessToken = cookies[userSessionCookie];
+  if (mysqlMode) {
+    return mysqlMembers.getSession(accessToken);
+  }
   const client = getSupabaseClient();
   if (!accessToken || !client) return null;
   const result = await client.auth.getUser(accessToken);
@@ -1924,6 +1928,8 @@ app.get("/api/status", publicApiLimiter, (request, response) => {
     runtime: typeof PhusionPassenger !== 'undefined' ? "passenger" : "node",
     version: 'v' + require('./package.json').version,
     environment: process.env.NODE_ENV || 'development',
+    database: mysqlMode ? "mysql" : "supabase",
+    contentSource: mysqlMode ? "mysql" : envValue(["PUBLIC_CONTENT_SOURCE"], "repository"),
     cmsApi: cmsPanelApiPaused ? "paused" : "active",
     adminPanel: appMode.isAdminEnabled() ? "enabled" : "disabled",
     email: {
@@ -2026,6 +2032,18 @@ if (appMode.isWebEnabled()) {
   app.post("/api/auth/login", adminLoginLimiter, express.json({ limit: "4kb" }), sameOriginGuard, async (request, response) => {
     const email = String((request.body && request.body.email) || "").trim().toLowerCase();
     const password = String((request.body && request.body.password) || "");
+    if (mysqlMode) {
+      try {
+        const result = await mysqlMembers.login(email, password);
+        if (result.status !== 200) {
+          return jsonResponse(response, result.status, { error: result.error });
+        }
+        response.setHeader("Set-Cookie", userSessionCookieString(result.token, request, result.expiresAt));
+        return jsonResponse(response, 200, { authenticated: true, user: result.user });
+      } catch (error) {
+        return jsonResponse(response, error.statusCode || 503, { error: "Մուտքն այս պահին ժամանակավորապես անհասանելի է։ Խնդրում ենք փորձել քիչ անց։" });
+      }
+    }
     const client = getSupabaseClient();
 
     if (!client) {
@@ -2112,6 +2130,24 @@ if (appMode.isWebEnabled()) {
 
     const authHeader = String(request.headers.authorization || "");
     const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    if (mysqlMode) {
+      if (token) {
+        const bearerSession = await mysqlMembers.getSession(token).catch(() => null);
+        if (bearerSession && bearerSession.userId) {
+          return jsonResponse(response, 200, {
+            authenticated: true,
+            user: {
+              id: bearerSession.userId,
+              email: bearerSession.email,
+              full_name: bearerSession.full_name || null,
+              username: bearerSession.username || null,
+              role: bearerSession.role || "member"
+            }
+          });
+        }
+      }
+      return jsonResponse(response, 200, { authenticated: false, user: null });
+    }
     const client = getSupabaseClient();
 
     if (!client || !token) {
@@ -2152,7 +2188,11 @@ if (appMode.isWebEnabled()) {
     });
   });
 
-  app.post("/api/auth/logout", sameOriginGuard, (request, response) => {
+  app.post("/api/auth/logout", sameOriginGuard, async (request, response) => {
+    if (mysqlMode) {
+      const cookies = parseCookies(request);
+      await mysqlMembers.logout(cookies[userSessionCookie]).catch(() => {});
+    }
     response.setHeader("Set-Cookie", [
       clearSessionCookie(),
       clearUserSessionCookie()
@@ -2171,6 +2211,15 @@ if (appMode.isWebEnabled()) {
   });
 
   app.get("/api/profile", requireUser, async (request, response) => {
+    if (mysqlMode) {
+      try {
+        const profile = await mysqlMembers.getPrivateProfile(request.userSession.userId);
+        if (!profile) return jsonResponse(response, 404, { error: "Profile not found" });
+        return jsonResponse(response, 200, { profile });
+      } catch (error) {
+        return jsonResponse(response, 500, { error: error.message || "Profile load failed" });
+      }
+    }
     const client = getSupabaseAdminClient();
     if (!client) return jsonResponse(response, 503, { error: "Service is temporarily unavailable" });
     const result = await client.from("profiles").select("id,email,full_name,username,avatar_url,bio,phone,role,is_active,website,social_links,resume").eq("id", request.userSession.userId).maybeSingle();
@@ -2187,6 +2236,14 @@ if (appMode.isWebEnabled()) {
   });
 
   app.put("/api/profile", express.json({ limit: "500kb" }), sameOriginGuard, requireUser, async (request, response) => {
+    if (mysqlMode) {
+      try {
+        const profile = await mysqlMembers.updatePrivateProfile(request.userSession.userId, request.body || {});
+        return jsonResponse(response, 200, { profile });
+      } catch (error) {
+        return jsonResponse(response, error.statusCode || 400, { error: error.message || "Profile update failed" });
+      }
+    }
     const client = getSupabaseAdminClient();
     if (!client) return jsonResponse(response, 503, { error: "Service is temporarily unavailable" });
     const data = request.body || {};
@@ -2263,6 +2320,14 @@ if (appMode.isWebEnabled()) {
   });
 
   app.post("/api/profile/avatar", express.json({ limit: "10mb" }), sameOriginGuard, requireUser, async (request, response) => {
+    if (mysqlMode) {
+      try {
+        const saved = await mysqlMembers.saveAvatar(request.body && request.body.file, request.userSession.userId);
+        return jsonResponse(response, 201, { url: saved.url, asset: saved });
+      } catch (error) {
+        return jsonResponse(response, error.statusCode || 500, { error: error.message || "Avatar upload failed" });
+      }
+    }
     try {
       const asset = await saveCmsMediaUpload(
         request.body && request.body.file,
@@ -2278,6 +2343,15 @@ if (appMode.isWebEnabled()) {
 }
 
 app.get("/api/profile/public/:username", async (request, response) => {
+  if (mysqlMode) {
+    try {
+      const profile = await mysqlMembers.getPublicProfile(request.params.username);
+      if (!profile) return jsonResponse(response, 404, { error: "Profile not found" });
+      return jsonResponse(response, 200, { profile });
+    } catch (error) {
+      return jsonResponse(response, error.statusCode || 500, { error: error.message || "Profile load failed" });
+    }
+  }
   const username = cleanAdminText(request.params.username, 80).toLowerCase();
   if (!/^[a-z0-9][a-z0-9._-]{2,79}$/.test(username)) {
     return jsonResponse(response, 400, { error: "Invalid username" });
@@ -3358,7 +3432,7 @@ function sendStatic(response, targetPath, request) {
 
   fs.stat(targetPath, (statError, stat) => {
     if (statError) {
-      if (statError.code === "ENOENT") {
+      if (statError.code === "ENOENT" && !mysqlMode) {
         const relative = path.relative(siteDir, targetPath).split(path.sep).join("/");
         if (relative.startsWith("img/")) {
           const remoteUrl = supabaseAssetUrl("project-images", relative.slice("img/".length));

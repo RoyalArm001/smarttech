@@ -19,16 +19,18 @@ Keep the existing release and its environment intact. Back up MySQL, PostgreSQL,
 
 Public accounts, profile edits, avatars, existing storage URLs and password authentication still require Supabase. The staff console edits JSON collections, including new articles with unique lowercase slugs, existing publication slugs and localized SEO title and description. Media accepts hosted links or JPEG, PNG and WebP uploads converted to WebP. Paste the returned path into the desired document. Existing Storage files and public account passwords remain in Supabase.
 
-## Migrating all images into MySQL (`st_media`)
+## Full 100% MySQL cutover (`v1.6`)
 
-After `npm run db -- migrate` and `npm run db -- import`, run the idempotent image migration script to convert and store all local (`img/`, `src/assets/`), referenced remote, and configured Supabase Storage images into MySQL `st_media` as WebP and rewrite `st_documents` references to `/media/<uuid>.webp` (preserving `https://smarttechllc.am/media/<uuid>.webp` for `ogImage`):
+To migrate everything into MySQL (`st_documents`, `st_media`, `st_members` profiles + auth + resumes, `st_inbox` contact messages, and `st_staff`) and remove any runtime dependency on Supabase:
 
 ```bash
-npm run migrate:images -- --dry-run
-npm run migrate:images
+npm run migrate:all
+npm run db -- stats
 ```
 
-Use `--no-supabase` to migrate only local/document images without querying Supabase Storage, or `--referenced-only` to migrate only images referenced in `st_documents`. Enable `PUBLIC_CONTENT_SOURCE=mysql` and restart Passenger so `/media/<uuid>.webp` serves directly from MySQL.
+`npm run migrate:all` runs all SQL migrations (`001`–`003`), syncs Supabase content/profiles/inbox/storage (when `SUPABASE_*` is configured in `.env`), converts and stores all local and remote images as WebP in `st_media`, and prints actual MySQL table row counts and MB size.
+
+Public accounts (`/login`, `/profile`, `/profile/:username`) and admin member management (`/sysadmin`) run directly against MySQL `st_members` and `st_media` whenever `PUBLIC_CONTENT_SOURCE=mysql` is active. Use `npm run db -- backup /abs/path/backup.json.enc` with `BACKUP_KEY_FILE` outside the repository to create an AES-256-GCM encrypted snapshot.
 
 ## Versioned cPanel updates
 

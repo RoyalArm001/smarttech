@@ -603,6 +603,141 @@ test('staff cryptography uses HKDF-SHA256, AES-256-GCM AAD binding and tamper-ev
   });
 });
 
+test('MySQL-native member auth, profiles, avatar upload, team enrichment and owner member CRUD work without Supabase',async t=>{
+  const mysqlMembers = require('../lib/mysql-members');
+  const seed = store.seed();
+  const docs = new Map(Object.entries(seed).map(([k,v])=>[k,{body:v,revision:1}]));
+  const members = new Map();
+  const media = new Map();
+  const ownerPassword = crypto.randomBytes(20).toString('hex');
+  const ownerRow = {email:'owner@example.test',privilege:'owner',generation:1,password_hash:await store.passwordHash(ownerPassword)};
+  const fakeDb = {
+    async query(sql) {
+      if (sql.startsWith('SELECT name,body,revision FROM st_documents')) {
+        return [[...docs.entries()].map(([name,v])=>({name,body:JSON.stringify(v.body),revision:v.revision}))];
+      }
+      if (sql.includes('FROM st_members WHERE blocked=0')) {
+        return [[...members.values()].filter(m=>!m.blocked)];
+      }
+      if (sql.startsWith('SELECT id,username,email,full_name')) {
+        return [[...members.values()]];
+      }
+      if (sql.includes('FROM st_audit')) return [[]];
+      if (sql.includes('information_schema.TABLES')) return [[{name:'st_media',rowCount:1,sizeMb:15.4}]];
+      throw new Error('Unexpected query: ' + sql);
+    },
+    async execute(sql, params) {
+      if (sql.startsWith('SELECT * FROM st_staff WHERE email=')) return [[ownerRow].filter(s=>s.email===params[0])];
+      if (sql.startsWith('INSERT INTO st_members')) {
+        const [id, username, email, password_hash, full_name, role, employee_id] = params;
+        members.set(id, { id, username, email, password_hash, full_name, avatar_url:'', bio:'', phone:'', role, employee_id, website:'', social_links:'{}', resume:'{}', blocked:0, generation:1 });
+        return [{ affectedRows: 1 }];
+      }
+      if (sql.startsWith('SELECT * FROM st_members WHERE email=')) return [[...members.values()].filter(m=>m.email===params[0])];
+      if (sql.startsWith('SELECT id,email,full_name,username,role,blocked,generation FROM st_members WHERE id=')) return [[...members.values()].filter(m=>m.id===params[0])];
+      if (sql.startsWith('SELECT * FROM st_members WHERE id=')) return [[...members.values()].filter(m=>m.id===params[0])];
+      if (sql.startsWith('SELECT * FROM st_members WHERE username=')) return [[...members.values()].filter(m=>m.username===params[0] && !m.blocked)];
+      if (sql.startsWith('UPDATE st_members SET generation=generation+1')) {
+        const m = members.get(params[0]); if (m) m.generation += 1; return [{ affectedRows: m ? 1 : 0 }];
+      }
+      if (sql.startsWith('UPDATE st_members SET full_name=')) {
+        const m = members.get(params[10]);
+        Object.assign(m, { full_name: params[0], username: params[1], avatar_url: params[2], bio: params[3], phone: params[4], website: params[5], social_links: params[6], resume: params[7], password_hash: params[8], generation: params[9] });
+        return [{ affectedRows: 1 }];
+      }
+      if (sql.startsWith('UPDATE st_members SET email=')) {
+        const m = members.get(params[8]);
+        Object.assign(m, { email: params[0], username: params[1], role: params[2], employee_id: params[3], full_name: params[4], blocked: params[5], password_hash: params[6] || m.password_hash, generation: m.generation + params[7] });
+        return [{ affectedRows: 1 }];
+      }
+      if (sql.startsWith('UPDATE st_members SET blocked=')) {
+        const m = members.get(params[1]); if (m) m.blocked = params[0] ? 1 : 0; return [{ affectedRows: m ? 1 : 0 }];
+      }
+      if (sql.startsWith('DELETE FROM st_members WHERE id=')) return [{ affectedRows: members.delete(params[0]) ? 1 : 0 }];
+      if (sql.startsWith('SELECT body FROM st_documents WHERE name=')) {
+        const d = docs.get(params[0]); return [d ? [{ body: JSON.stringify(d.body) }] : []];
+      }
+      if (sql.startsWith('UPDATE st_documents SET body=')) {
+        const cur = docs.get(params[1]); docs.set(params[1], { body: JSON.parse(params[0]), revision: cur.revision + 1 }); return [{ affectedRows: 1 }];
+      }
+      if (sql.startsWith('INSERT INTO st_media')) { media.set(params[0], params[1]); return [{ affectedRows: 1 }]; }
+      if (sql.startsWith('INSERT INTO st_audit')) return [{ affectedRows: 1 }];
+      throw new Error('Unexpected execute: ' + sql);
+    }
+  };
+  t.mock.method(store,'db',()=>fakeDb);
+  t.mock.method(store,'transaction',work=>work(fakeDb));
+
+  const prevSecret = process.env.SESSION_SECRET;
+  process.env.SESSION_SECRET = secret;
+  t.after(() => { if (prevSecret === undefined) delete process.env.SESSION_SECRET; else process.env.SESSION_SECRET = prevSecret; });
+
+  const app = require('express')();
+  app.use('/sysadmin', staffApp(origin, secret, '/sysadmin'));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => server.close());
+
+  let cookie='', csrf='';
+  const call = async (p,m='GET',d)=>{
+    const r = await fetch('http://127.0.0.1:'+server.address().port+'/sysadmin'+p,{
+      method:m, headers:{origin,cookie,'content-type':'application/json','x-csrf-token':csrf},
+      body: d === undefined ? undefined : JSON.stringify(d)
+    });
+    if (r.headers.has('set-cookie')) cookie = r.headers.get('set-cookie').split(';')[0];
+    if (p === '/session' && r.ok) csrf = (await r.clone().json()).csrf;
+    return r;
+  };
+  assert.equal((await call('/login','POST',{email:ownerRow.email,password:ownerPassword})).status,204);
+  await call('/session');
+
+  // Create member linked to 'director' team member
+  const created = await call('/members','POST',{
+    username:'director.arm', email:'dir@smarttechllc.am', password:'member-pass-1234',
+    fullName:'Արմեն Տնօրեն', role:'member', employeeId:'director'
+  });
+  assert.equal(created.status,201);
+  const { id } = await created.json();
+
+  // Member login & session
+  const badLogin = await mysqlMembers.login('dir@smarttechllc.am','wrong-pass-1234');
+  assert.equal(badLogin.status,401);
+  const okLogin = await mysqlMembers.login('dir@smarttechllc.am','member-pass-1234');
+  assert.equal(okLogin.status,200);
+  const sess = await mysqlMembers.getSession(okLogin.token);
+  assert.equal(sess.userId,id);
+
+  // Avatar upload -> st_media
+  const png = await require('sharp')({create:{width:8,height:8,channels:3,background:'teal'}}).png().toBuffer();
+  const avatar = await mysqlMembers.saveAvatar({ name:'av.png', mime:'image/png', data:'data:image/png;base64,'+png.toString('base64') }, id);
+  assert.match(avatar.url, /^\/media\/[a-f0-9-]{36}\.webp$/);
+
+  // Profile update syncs st_members & st_documents.team & rotates generation when password changes
+  const updated = await mysqlMembers.updatePrivateProfile(id, {
+    full_name:'Արմեն Գ.', username:'director.arm', phone:'+37477112233',
+    website:'https://smarttechllc.am', social_links:{ telegram:'https://t.me/smarttechllc' },
+    picture: avatar.url, message:'Ինժեներական ղեկավարում', newPassword:'new-member-pass-99'
+  });
+  assert.equal(updated.full_name,'Արմեն Գ.');
+  assert.equal(updated.position, seed.team[0].title);
+  assert.equal(await mysqlMembers.getSession(okLogin.token), null);
+
+  // Public profile & store.payload() team enrichment
+  const pub = await mysqlMembers.getPublicProfile('director.arm');
+  assert.equal(pub.avatar_url, avatar.url);
+  const payload = await store.payload();
+  const enrichedDirector = payload.collections.team.find(m=>m.id==='director');
+  assert.equal(enrichedDirector.fullName,'Արմեն Գ.');
+  assert.equal(enrichedDirector.image, avatar.url);
+
+  // Check dbStats in /updates and member delete
+  const updRes = await call('/updates');
+  const updJson = await updRes.json();
+  assert.equal(updJson.dbStats.totalMb, 15.4);
+  assert.equal((await call('/members/'+id,'DELETE')).status,204);
+  assert.equal(members.size, 0);
+});
+
 test('mail composition with a local stream transport',async()=>{
   const mail=require('nodemailer').createTransport({streamTransport:true,buffer:true});
   const result=await mail.sendMail({from:'test@example.test',to:'fixture@example.test',subject:'Smart Tech',text:'Fixture'});

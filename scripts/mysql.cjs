@@ -80,6 +80,22 @@ async function run(command, file) {
       await s.audit(c,email,'reset-owner',email);
     });
   }
+  if (command === 'stats') {
+    const { readStats } = require('./migrate-all-to-mysql.cjs');
+    console.log(JSON.stringify(await readStats(s.db()), null, 2));
+    return;
+  }
+  if (command === 'migrate-all') {
+    const { migrateAll } = require('./migrate-all-to-mysql.cjs');
+    const flags = new Set(process.argv.slice(3));
+    const result = await migrateAll({
+      dryRun: flags.has('--dry-run'),
+      includeSupabase: !flags.has('--no-supabase')
+    });
+    console.log(JSON.stringify(result, null, 2));
+    if (result.images?.failed?.length) throw Error('Migration finished with image failure(s)');
+    return;
+  }
   if (command === 'migrate-images') {
     const { migrateImages } = require('./migrate-images-to-mysql.cjs');
     const flags = new Set(process.argv.slice(3));
@@ -97,7 +113,7 @@ async function run(command, file) {
     const { encryptBuffer } = require('./backup-crypto.cjs');
     const [documents] = await s.db().query('SELECT name, body, revision FROM st_documents ORDER BY name');
     const [staff] = await s.db().query('SELECT email, privilege, generation FROM st_staff ORDER BY email');
-    const [members] = await s.db().query('SELECT id, username, blocked FROM st_members ORDER BY id');
+    const [members] = await s.db().query('SELECT id, username, email, full_name, avatar_url, bio, phone, role, employee_id, website, social_links, resume, blocked FROM st_members ORDER BY id');
     const [inbox] = await s.db().query('SELECT id, body, handled, created_at FROM st_inbox ORDER BY created_at, id');
     const snapshot = Buffer.from(JSON.stringify({
       version: 1,
@@ -110,7 +126,7 @@ async function run(command, file) {
     await encryptBuffer(snapshot, file, process.env.BACKUP_KEY_FILE);
     return;
   }
-  if (command !== 'import') throw Error('Use check, migrate, import [reviewed.json], migrate-images, backup </abs/path.enc>, verify, owner or reset-owner');
+  if (command !== 'import') throw Error('Use check, stats, migrate, migrate-all, import [reviewed.json], migrate-images, backup </abs/path.enc>, verify, owner or reset-owner');
   const data = file ? JSON.parse(fs.readFileSync(file,'utf8')) : {};
   const docs = s.seed();
   if (file) s.check(data.collections && Object.keys(data.collections).length);
