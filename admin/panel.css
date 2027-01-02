@@ -347,6 +347,8 @@
 .admin-security-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .admin-security-list li,
 .admin-api-state > div { display: flex; padding: 9px 0; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--admin-line); font-size: .78rem; }
+.admin-security-list li strong { text-align: right; overflow-wrap: anywhere; }
+.admin-updates-actions { margin-top: 14px; }
 .admin-api-state { display: grid; margin-top: 18px; }
 .admin-users-list { display: grid; gap: 10px; }
 .admin-users-protected { color: var(--admin-teal-dark); font-size: .75rem; font-weight: 850; }

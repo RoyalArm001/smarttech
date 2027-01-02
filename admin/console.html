@@ -54,6 +54,10 @@
                 <span class="admin-nav-icon" aria-hidden="true">♙</span>
                 <span>Աշխատակիցներ</span>
               </button>
+              <button type="button" class="admin-workspace-tab" id="tab-updates" data-staff-workspace="updates" hidden>
+                <span class="admin-nav-icon" aria-hidden="true">↻</span>
+                <span>Թարմացումներ</span>
+              </button>
             </nav>
 
             <div class="admin-sidebar-collections" id="admin-sidebar-collections" hidden>
@@ -298,6 +302,66 @@
                 </div>
                 <div id="members-list" class="admin-users-list"></div>
               </section>
+            </section>
+
+            <section id="workspace-updates" class="admin-workspace" hidden>
+              <div class="admin-page-heading">
+                <div>
+                  <span class="admin-kicker">Release Manager</span>
+                  <h2>Համակարգի թարմացումներ և վերագործարկում</h2>
+                  <p>Ստուգեք GitHub-ի նոր տարբերակները, կիրառեք անվտանգ թարմացումները, կառավարեք ավտոմատ cron ռեժիմը և վերագործարկեք սերվերը։</p>
+                </div>
+                <strong id="updates-version-badge">v-</strong>
+              </div>
+              <div class="admin-grid">
+                <article class="admin-card admin-card-wide">
+                  <div class="admin-card-head">
+                    <div>
+                      <span class="admin-kicker">Ընթացիկ վիճակ</span>
+                      <h2>Տարբերակ և տեղադրում</h2>
+                    </div>
+                  </div>
+                  <ul class="admin-security-list" id="updates-summary"></ul>
+                  <p class="admin-help" id="updates-release-note"></p>
+                  <div class="admin-actions admin-updates-actions">
+                    <button type="button" id="updates-check">Ստուգել թարմացումները</button>
+                    <button type="button" id="updates-apply" hidden>Տեղադրել թարմացումը</button>
+                    <button type="button" id="updates-restart" class="admin-btn-secondary">Վերագործարկել սերվերը</button>
+                  </div>
+                </article>
+                <article class="admin-card">
+                  <div class="admin-card-head">
+                    <div>
+                      <span class="admin-kicker">Քաղաքականություն</span>
+                      <h2>Ավտոմատ թարմացում</h2>
+                    </div>
+                  </div>
+                  <p class="admin-help" id="updates-auto-state">Բեռնվում է...</p>
+                  <div class="admin-actions admin-updates-actions">
+                    <button type="button" id="updates-auto-toggle" class="admin-btn-secondary">Փոխել ռեժիմը</button>
+                  </div>
+                </article>
+              </div>
+              <div class="admin-grid admin-users-manager">
+                <article class="admin-card">
+                  <div class="admin-card-head">
+                    <div>
+                      <span class="admin-kicker">Git History</span>
+                      <h2>Վերջին փոփոխությունները</h2>
+                    </div>
+                  </div>
+                  <ul class="admin-security-list" id="updates-commits"></ul>
+                </article>
+                <article class="admin-card">
+                  <div class="admin-card-head">
+                    <div>
+                      <span class="admin-kicker">Audit Log</span>
+                      <h2>Թարմացումների պատմություն</h2>
+                    </div>
+                  </div>
+                  <ul class="admin-security-list" id="updates-history"></ul>
+                </article>
+              </div>
             </section>
           </div>
         </div>

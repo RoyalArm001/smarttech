@@ -437,6 +437,110 @@ test('image migration converts local/remote assets to deterministic st_media row
   assert.equal(second.failed.length, 0);
 });
 
+test('owner-only /updates endpoints enforce RBAC, policy persistence, apply, restart and error handling',async t=>{
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const {createReleaseManager} = require('../lib/release-manager');
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(),'st-rel-mgr-'));
+  t.after(()=>fs.rmSync(tempRoot,{recursive:true,force:true}));
+  fs.writeFileSync(path.join(tempRoot,'package.json'),JSON.stringify({version:'1.1.4'}));
+
+  const mgr = createReleaseManager({root:tempRoot});
+  const initStatus = await mgr.getStatus({fetchRemote:false});
+  assert.equal(initStatus.version,'1.1.4');
+  assert.equal(initStatus.gitAvailable,false);
+  assert.equal(initStatus.autoUpdate,true);
+  assert.deepEqual(mgr.setPolicy(false,'owner@example.test').autoUpdate,false);
+  assert.equal(mgr.getPolicy().autoUpdate,false);
+  const restartRes = mgr.requestRestart();
+  assert.ok(restartRes.restartedAt);
+  assert.ok(fs.existsSync(path.join(tempRoot,'tmp','restart.txt')));
+
+  const password = crypto.randomBytes(20).toString('hex');
+  const ownerRow = {email:'owner@example.test',privilege:'owner',generation:1,password_hash:await store.passwordHash(password)};
+  const editorRow = {email:'editor@example.test',privilege:'editor',generation:1,password_hash:await store.passwordHash(password)};
+  const rows = [ownerRow, editorRow];
+  const audits = [];
+  const db = {
+    async query(sql) {
+      if (sql.includes('FROM st_audit')) return [audits.slice().reverse()];
+      throw new Error('Unexpected query: ' + sql);
+    },
+    async execute(sql, [value]) {
+      if (sql.startsWith('SELECT * FROM st_staff WHERE email=')) return [rows.filter(r=>r.email===value)];
+      if (sql.startsWith('INSERT INTO st_audit')) { audits.push({actor:value,action_name:'audit',target:'x',created_at:new Date().toISOString()}); return []; }
+      throw new Error('Unexpected execute: ' + sql);
+    }
+  };
+  t.mock.method(store,'db',()=>db);
+  t.mock.method(store,'transaction',work=>work(db));
+
+  let allowApply = true;
+  const mockMgr = {
+    async getStatus({fetchRemote}) {
+      return { version:'1.1.4', gitAvailable:true, canOperate:true, branch:'main', commit:'abc123def456', clean:true,
+        autoUpdate:mgr.getPolicy().autoUpdate, remoteChecked:fetchRemote, upToDate:false,
+        available: fetchRemote ? { tag:'v1.1.5', commit:'fed456cba321', safeToApply:allowApply, blockedReason: allowApply?null:'Migrations detected', changedFiles:2 } : null };
+    },
+    setPolicy: (v,a)=>mgr.setPolicy(v,a),
+    requestRestart: ()=>mgr.requestRestart(),
+    async applyUpdate() {
+      if (!allowApply) throw Object.assign(Error('Database migrations detected'),{safe:true,status:409});
+      return { updated:true, tag:'v1.1.5', from:'abc123def456', to:'fed456cba321', restartedAt:new Date().toISOString() };
+    }
+  };
+
+  const app = require('express')();
+  app.use('/sysadmin', staffApp(origin, secret, '/sysadmin', {releaseManager:mockMgr}));
+  const server = app.listen(0,'127.0.0.1');
+  await new Promise(resolve=>server.once('listening',resolve));
+  t.after(()=>server.close());
+
+  async function clientFor(email) {
+    let cookie='', csrf='';
+    const call = async (p,m='GET',d)=>{
+      const r = await fetch('http://127.0.0.1:'+server.address().port+'/sysadmin'+p,{
+        method:m, headers:{origin,cookie,'content-type':'application/json','x-csrf-token':csrf},
+        body: d === undefined ? undefined : JSON.stringify(d)
+      });
+      if (r.headers.has('set-cookie')) cookie = r.headers.get('set-cookie').split(';')[0];
+      if (p === '/session' && r.ok) csrf = (await r.clone().json()).csrf;
+      return r;
+    };
+    assert.equal((await call('/login','POST',{email,password})).status,204);
+    await call('/session');
+    return call;
+  }
+
+  const editor = await clientFor(editorRow.email);
+  assert.equal((await editor('/updates')).status,403);
+  assert.equal((await editor('/updates/policy','PUT',{autoUpdate:false})).status,403);
+  assert.equal((await editor('/updates/apply','POST',{})).status,403);
+  assert.equal((await editor('/updates/restart','POST',{})).status,403);
+
+  const owner = await clientFor(ownerRow.email);
+  const checkRes = await owner('/updates?check=1');
+  assert.equal(checkRes.status,200);
+  const checkJson = await checkRes.json();
+  assert.equal(checkJson.available.tag,'v1.1.5');
+
+  const polRes = await owner('/updates/policy','PUT',{autoUpdate:true});
+  assert.equal(polRes.status,200);
+  assert.equal((await polRes.json()).autoUpdate,true);
+
+  const restartHttp = await owner('/updates/restart','POST',{});
+  assert.equal(restartHttp.status,200);
+
+  const applyHttp = await owner('/updates/apply','POST',{});
+  assert.equal(applyHttp.status,200);
+  assert.equal((await applyHttp.json()).tag,'v1.1.5');
+
+  allowApply = false;
+  const blockedApply = await owner('/updates/apply','POST',{});
+  assert.equal(blockedApply.status,409);
+});
+
 test('mail composition with a local stream transport',async()=>{
   const mail=require('nodemailer').createTransport({streamTransport:true,buffer:true});
   const result=await mail.sendMail({from:'test@example.test',to:'fixture@example.test',subject:'Smart Tech',text:'Fixture'});

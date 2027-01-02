@@ -77,6 +77,11 @@ test('cron follows new main tags without prompts and preserves private settings'
   assert.equal(run('--cron'),'');
   publish('z-first');
   publish('hotfix/layout');
+  fs.mkdirSync(path.join(app,'admin','data'),{recursive:true});
+  fs.writeFileSync(path.join(app,'admin','data','update-policy.json'),JSON.stringify({autoUpdate:false}));
+  assert.equal(run('--cron'),'');
+  assert.equal(git(app,'log','-1','--format=%s'),'1.2.0-beta');
+  fs.writeFileSync(path.join(app,'admin','data','update-policy.json'),JSON.stringify({autoUpdate:true}));
   assert.match(run('--cron'),/Updated to hotfix\/layout/);
   assert.equal(fs.readFileSync(path.join(app,'fixture.txt'),'utf8'),'hotfix/layout');
   assert.equal(run('--cron'),'');

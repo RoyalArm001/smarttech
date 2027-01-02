@@ -22,6 +22,19 @@ function compatible(current,next) {
 const tmp=path.join(root,'tmp');
 const pending=path.join(tmp,'.smarttech-restart-pending');
 const restart=path.join(tmp,'restart.txt');
+const policyFile=path.join(root,'admin','data','update-policy.json');
+function isCronPaused() {
+  if (!fs.existsSync(policyFile)) return false;
+  try { return JSON.parse(fs.readFileSync(policyFile,'utf8'))?.autoUpdate === false; }
+  catch { return false; }
+}
+function isPanelLockActive() {
+  try {
+    const gitDir=path.resolve(root,git('rev-parse','--git-dir'));
+    const stat=fs.lstatSync(path.join(gitDir,'smarttech-panel-update.lock'),{throwIfNoEntry:false});
+    return Boolean(stat && Date.now()-stat.mtimeMs < 5*60*1000);
+  } catch { return false; }
+}
 function requestRestart() {
   requireCondition(!fs.lstatSync(restart,{throwIfNoEntry:false})?.isSymbolicLink(),'Invalid Passenger restart path');
   const now=new Date();
@@ -65,6 +78,8 @@ function update(apply,quiet) {
   const before=git('rev-parse','HEAD');
   requireCondition(!git('status','--porcelain','--untracked-files=no'),'Local edits detected. Review git status.');
   requireCondition(!fs.lstatSync(tmp,{throwIfNoEntry:false})?.isSymbolicLink(),'Invalid Passenger tmp directory');
+  if (quiet && isCronPaused()) return;
+  if (quiet && isPanelLockActive()) return;
   if (apply && fs.existsSync(pending)) {
     requireCondition(fs.lstatSync(pending).isFile(),'Invalid pending restart marker');
     // A previous cron run may have stopped between fast-forward and restart.

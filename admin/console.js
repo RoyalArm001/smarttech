@@ -130,7 +130,7 @@
 
   function switchWorkspace(name) {
     state.activeWorkspace = name;
-    ["cms", "media", "album", "inbox", "staff"].forEach(function (tabName) {
+    ["cms", "media", "album", "inbox", "staff", "updates"].forEach(function (tabName) {
       var panel = el("workspace-" + tabName);
       var tab = el("tab-" + tabName);
       if (panel) panel.hidden = tabName !== name;
@@ -144,6 +144,7 @@
     if (name === "album") loadAlbum().catch(function (err) { setStatus(err.message, true); });
     if (name === "inbox") loadInbox().catch(function (err) { setStatus(err.message, true); });
     if (name === "staff") loadStaff().catch(function (err) { setStatus(err.message, true); });
+    if (name === "updates") loadUpdates(false).catch(function (err) { setStatus(err.message, true); });
     closeSidebar();
   }
 
@@ -553,12 +554,188 @@
     }
   }
 
+  function renderUpdates(data) {
+    state.updates = data || {};
+    var badge = el("updates-version-badge");
+    if (badge) badge.textContent = "v" + (data.version || "-");
+
+    var summary = el("updates-summary");
+    if (summary) {
+      var rows = [
+        ["Ընթացիկ տարբերակ", "v" + (data.version || "-") + (data.currentTag ? " (" + data.currentTag + ")" : "")],
+        ["Git ճյուղ / Commit", (data.branch || "-") + " · " + (data.commit ? data.commit.slice(0, 12) : "-")],
+        ["Ֆայլերի վիճակ", data.gitAvailable ? (data.clean ? "Մաքուր է" : "Տեղական փոփոխություններ կան") : "Git չկա"],
+        ["Վերջին վերագործարկում", data.lastRestartAt ? new Date(data.lastRestartAt).toLocaleString("hy-AM") : "Տվյալ չկա"]
+      ];
+      if (data.remoteChecked) {
+        if (data.error) rows.push(["Հեռակա ստուգում", data.error]);
+        else if (data.available) rows.push(["Հասանելի տարբերակ", data.available.tag + (data.available.version ? " (v" + data.available.version + ")" : "")]);
+        else rows.push(["Հեռակա ստուգում", "Արդիական է"]);
+      }
+      summary.innerHTML = rows.map(function (row) {
+        return "<li><span>" + escapeHtml(row[0]) + "</span><strong>" + escapeHtml(row[1]) + "</strong></li>";
+      }).join("");
+    }
+
+    var note = el("updates-release-note");
+    var applyBtn = el("updates-apply");
+    if (note && applyBtn) {
+      if (!data.gitAvailable) {
+        note.textContent = data.reason || "Թարմացումը հասանելի է միայն Git clone տեղադրման դեպքում։";
+        applyBtn.hidden = true;
+      } else if (!data.canOperate) {
+        note.textContent = data.reason || "Աշխատանքային ծառը պատրաստ չէ թարմացման համար։";
+        applyBtn.hidden = true;
+      } else if (data.remoteChecked && data.available) {
+        if (data.available.safeToApply) {
+          note.textContent = "Պատրաստ է տեղադրման՝ " + data.available.tag + " (" + data.available.changedFiles + " ֆայլ)։";
+          applyBtn.hidden = false;
+          applyBtn.disabled = false;
+          applyBtn.textContent = "Տեղադրել " + data.available.tag;
+        } else {
+          note.textContent = data.available.blockedReason || "Պահանջվում է ձեռքով թարմացում տերմինալից։";
+          applyBtn.hidden = false;
+          applyBtn.disabled = true;
+          applyBtn.textContent = "Պահանջվում է ձեռքով գործողություն";
+        }
+      } else if (data.remoteChecked && data.upToDate) {
+        note.textContent = data.untaggedAheadCount > 0
+          ? "Կա " + data.untaggedAheadCount + " նոր commit, որը դեռ tag չունի (կիրառվում են միայն tag ունեցող տարբերակները)։"
+          : "Տեղադրված է ամենավերջին տարբերակը։";
+        applyBtn.hidden = true;
+      } else {
+        note.textContent = "Սեղմեք «Ստուգել թարմացումները»՝ GitHub-ից նոր release ստուգելու համար։";
+        applyBtn.hidden = true;
+      }
+    }
+
+    var autoState = el("updates-auto-state");
+    var autoBtn = el("updates-auto-toggle");
+    var enabled = data.autoUpdate !== false;
+    if (autoState) {
+      autoState.textContent = enabled
+        ? "Միացված է․ սերվերի cron-ը ավտոմատ տեղադրում է նոր tag ունեցող release-ները։"
+        : "Անջատված է․ ավտոմատ cron թարմացումը կասեցված է, թարմացումները արվում են միայն ձեռքով այստեղից։";
+    }
+    if (autoBtn) {
+      autoBtn.textContent = enabled ? "Անջատել ավտոմատ թարմացումը" : "Միացնել ավտոմատ թարմացումը";
+    }
+
+    var commitsEl = el("updates-commits");
+    if (commitsEl) {
+      var commits = Array.isArray(data.recentCommits) ? data.recentCommits : [];
+      commitsEl.innerHTML = commits.length
+        ? commits.map(function (c) {
+            return "<li><span>" + escapeHtml(c.hash + " · " + c.date) + "</span><strong>" + escapeHtml(c.subject) + "</strong></li>";
+          }).join("")
+        : "<li><span>Git</span><strong>Տվյալներ չկան</strong></li>";
+    }
+
+    var historyEl = el("updates-history");
+    if (historyEl) {
+      var history = Array.isArray(data.history) ? data.history : [];
+      historyEl.innerHTML = history.length
+        ? history.map(function (h) {
+            return "<li><span>" + escapeHtml(h.action_name + " · " + h.target) + "</span><strong>" +
+              escapeHtml((h.actor || "") + (h.created_at ? " · " + new Date(h.created_at).toLocaleString("hy-AM") : "")) + "</strong></li>";
+          }).join("")
+        : "<li><span>Պատմություն</span><strong>Գործողություններ դեռ չկան</strong></li>";
+    }
+  }
+
+  async function loadUpdates(fetchRemote) {
+    if (fetchRemote) setStatus("Ստուգվում են թարմացումները GitHub-ից...");
+    var data = await api("updates" + (fetchRemote ? "?check=1" : ""));
+    renderUpdates(data);
+    if (fetchRemote) {
+      setStatus(data.error ? data.error : (data.available ? "Գտնվել է նոր տարբերակ՝ " + data.available.tag : "Համակարգը արդիական է։"), !!data.error);
+    }
+  }
+
+  function setupUpdates() {
+    var checkBtn = el("updates-check");
+    var applyBtn = el("updates-apply");
+    var restartBtn = el("updates-restart");
+    var autoBtn = el("updates-auto-toggle");
+
+    if (checkBtn) {
+      checkBtn.addEventListener("click", async function () {
+        checkBtn.disabled = true;
+        try {
+          await loadUpdates(true);
+        } catch (err) {
+          setStatus(err.message, true);
+        } finally {
+          checkBtn.disabled = false;
+        }
+      });
+    }
+
+    if (applyBtn) {
+      applyBtn.addEventListener("click", async function () {
+        var tag = state.updates && state.updates.available && state.updates.available.tag;
+        if (!window.confirm("Տեղադրե՞լ " + (tag || "նոր") + " թարմացումը և վերագործարկել սերվերը։")) return;
+        applyBtn.disabled = true;
+        if (checkBtn) checkBtn.disabled = true;
+        setStatus("Տեղադրվում է թարմացումը...");
+        try {
+          var res = await api("updates/apply", "POST", {});
+          if (res.updated || res.recovered) {
+            setStatus("Թարմացումը (" + (res.tag || "release") + ") տեղադրված է։ Սերվերը վերագործարկվում է...");
+            setTimeout(function () { loadUpdates(false).catch(function () {}); }, 1600);
+          } else {
+            setStatus("Արդեն տեղադրված է վերջին տարբերակը։");
+            await loadUpdates(false);
+          }
+        } catch (err) {
+          setStatus(err.message, true);
+        } finally {
+          if (checkBtn) checkBtn.disabled = false;
+        }
+      });
+    }
+
+    if (restartBtn) {
+      restartBtn.addEventListener("click", async function () {
+        if (!window.confirm("Վերագործարկե՞լ Passenger սերվերը։")) return;
+        restartBtn.disabled = true;
+        setStatus("Ուղարկվում է վերագործարկման հրահանգ...");
+        try {
+          await api("updates/restart", "POST", {});
+          setStatus("Սերվերի վերագործարկումը հաջողությամբ ուղարկված է։");
+          await loadUpdates(false);
+        } catch (err) {
+          setStatus(err.message, true);
+        } finally {
+          restartBtn.disabled = false;
+        }
+      });
+    }
+
+    if (autoBtn) {
+      autoBtn.addEventListener("click", async function () {
+        var next = !(state.updates && state.updates.autoUpdate !== false);
+        autoBtn.disabled = true;
+        try {
+          await api("updates/policy", "PUT", { autoUpdate: next });
+          await loadUpdates(false);
+          setStatus(next ? "Ավտոմատ թարմացումը միացվեց։" : "Ավտոմատ թարմացումը անջատվեց։");
+        } catch (err) {
+          setStatus(err.message, true);
+        } finally {
+          autoBtn.disabled = false;
+        }
+      });
+    }
+  }
+
   async function start() {
     setupSidebar();
     setupMedia();
     setupAlbum();
     setupInbox();
     setupStaff();
+    setupUpdates();
 
     document.querySelectorAll("[data-staff-workspace]").forEach(function (button) {
       button.addEventListener("click", function () {
@@ -594,6 +771,7 @@
     if (el("tab-album")) el("tab-album").hidden = isSupportOnly;
     if (el("tab-inbox")) el("tab-inbox").hidden = isEditorOnly;
     if (el("tab-staff")) el("tab-staff").hidden = !isOwner;
+    if (el("tab-updates")) el("tab-updates").hidden = !isOwner;
 
     if (window.SmartTechAdminCms && typeof window.SmartTechAdminCms.init === "function") {
       window.SmartTechAdminCms.init();
